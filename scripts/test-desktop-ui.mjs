@@ -112,6 +112,30 @@ try {
   );
   await p.getByRole("button", { name: "Настроить модель alpha" }).click();
   const d = p.locator("dialog[open]").last();
+  const checkbox = d.getByRole("checkbox", { name: "Показывать в OpenCode" });
+  const action = d.getByRole("button", { name: "Узнать у сервера" });
+  for (const height of [460, 650]) {
+    await p.setViewportSize({ width: 700, height });
+    const buttonBox = await action.boundingBox();
+    const labelBox = await checkbox.locator("..").boundingBox();
+    assert.ok(labelBox.y - buttonBox.y - buttonBox.height >= 12);
+    assert.ok(labelBox.height >= 32);
+    const footer = d.locator("footer");
+    const before = await footer.boundingBox();
+    await d.locator(".model-scroll").evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    assert.deepEqual(await footer.boundingBox(), before);
+    assert.ok(before.y >= 0 && before.y + before.height <= height);
+    await d.locator(".model-scroll").evaluate((el) => {
+      el.scrollTop = 0;
+    });
+  }
+  await checkbox.locator("..").click();
+  assert.equal(await checkbox.isChecked(), false);
+  await checkbox.focus();
+  await checkbox.press("Space");
+  assert.equal(await checkbox.isChecked(), true);
   const preset = d.getByLabel("Шаблон контекста");
   assert.equal(await preset.locator("option").count(), 12);
   await preset.selectOption(String(384 * 1024));

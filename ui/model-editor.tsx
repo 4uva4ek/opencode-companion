@@ -108,6 +108,7 @@ export function ModelEditor({
   return (
     <Dialog title={id} close={close}>
       <form
+        className="model-form"
         onSubmit={(e) => {
           e.preventDefault();
           try {
@@ -133,121 +134,129 @@ export function ModelEditor({
             </button>
           ))}
         </div>
-        <fieldset disabled={busy} className="body">
-          <div hidden={tab !== 0}>
-            <label>
-              {t("Context preset", "Шаблон контекста")}
-              <select
-                value={sizes.includes(context / 1024) ? context : ""}
-                onChange={(e) => {
-                  if (e.target.value)
-                    set(withContext(entry, Number(e.target.value)));
-                }}
-              >
-                <option value="">
-                  {t("Custom / inherited", "Вручную / от провайдера")}
-                </option>
-                {sizes.map((k) => (
-                  <option key={k} value={k * 1024}>
-                    {k}K · {(k * 1024).toLocaleString()}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t("Context window (tokens)", "Размер контекста в токенах")}
-              <input
-                type="number"
-                min={1}
-                max={100000000}
-                step={1}
-                placeholder={t("Inherited", "От провайдера")}
-                value={context ?? ""}
-                onChange={(e) =>
-                  set(
-                    withContext(
-                      entry,
-                      e.target.value ? Number(e.target.value) : undefined,
-                    ),
-                  )
-                }
-              />
-            </label>
-            <button type="button" onClick={() => request("context")}>
-              {t("Read from server", "Узнать у сервера")}
-            </button>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={!entry.disabled}
-                onChange={(e) =>
-                  set(
-                    cloneEdit(
-                      entry,
-                      ["disabled"],
-                      e.target.checked ? undefined : true,
-                    ),
-                  )
-                }
-              />
-              {t("Show in OpenCode", "Показывать в OpenCode")}
-            </label>
-            {(["tools", "temperature", "input"] as const).map((k) => (
-              <label key={k}>
-                {k === "tools"
-                  ? t("Tools", "Инструменты")
-                  : k === "temperature"
-                    ? t("Accepts temperature", "Принимает температуру")
-                    : t("Images", "Изображения")}
+        <div className="model-scroll">
+          <fieldset disabled={busy} className="body">
+            <div className="model-display" hidden={tab !== 0}>
+              <label>
+                {t("Context preset", "Шаблон контекста")}
                 <select
-                  value={
-                    k === "input"
-                      ? Array.isArray(inputs)
-                        ? String(inputs.includes("image"))
-                        : ""
-                      : String(entry.capabilities?.[k] ?? "")
-                  }
+                  value={sizes.includes(context / 1024) ? context : ""}
                   onChange={(e) => {
-                    const v = e.target.value;
-                    if (k === "input") set(modality(entry, v));
-                    else
-                      set(
-                        cloneEdit(
-                          entry,
-                          ["capabilities", k],
-                          v === "" ? undefined : v === "true",
-                        ),
-                      );
+                    if (e.target.value)
+                      set(withContext(entry, Number(e.target.value)));
                   }}
                 >
-                  <option value="">{t("Inherit", "От провайдера")}</option>
-                  <option value="true">{t("On", "Включено")}</option>
-                  <option value="false">{t("Off", "Выключено")}</option>
+                  <option value="">
+                    {t("Custom / inherited", "Вручную / от провайдера")}
+                  </option>
+                  {sizes.map((k) => (
+                    <option key={k} value={k * 1024}>
+                      {k}K · {(k * 1024).toLocaleString()}
+                    </option>
+                  ))}
                 </select>
               </label>
-            ))}
-            <button type="button" onClick={() => request("vision")}>
-              {t("Test image input", "Проверить изображения")}
-            </button>
-          </div>
-          <div hidden={tab !== 1}>
-            <Templates entry={entry} set={set} />
-          </div>
-          <div hidden={tab !== 2}>
-            {Object.entries(defs["Config.ModelEncoded"].properties).map(
-              ([k, s]) => (
-                <Field
-                  key={k}
-                  name={k}
-                  spec={s as Obj}
-                  value={entry[k]}
-                  set={(v) => set(cloneEdit(entry, [k], v))}
+              <div className="field-action">
+                <label>
+                  {t("Context window (tokens)", "Размер контекста в токенах")}
+                  <input
+                    type="number"
+                    min={1}
+                    max={100000000}
+                    step={1}
+                    placeholder={t("Inherited", "От провайдера")}
+                    value={context ?? ""}
+                    onChange={(e) =>
+                      set(
+                        withContext(
+                          entry,
+                          e.target.value ? Number(e.target.value) : undefined,
+                        ),
+                      )
+                    }
+                  />
+                </label>
+                <button type="button" onClick={() => request("context")}>
+                  {t("Read from server", "Узнать у сервера")}
+                </button>
+              </div>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!entry.disabled}
+                  onChange={(e) =>
+                    set(
+                      cloneEdit(
+                        entry,
+                        ["disabled"],
+                        e.target.checked ? undefined : true,
+                      ),
+                    )
+                  }
                 />
-              ),
-            )}
-          </div>
-        </fieldset>
-        <ErrorBox error={error} />
+                {t("Show in OpenCode", "Показывать в OpenCode")}
+              </label>
+              {(["tools", "temperature", "input"] as const).map((k) => (
+                <div className="field-action" key={k}>
+                  <label>
+                    {k === "tools"
+                      ? t("Tools", "Инструменты")
+                      : k === "temperature"
+                        ? t("Accepts temperature", "Принимает температуру")
+                        : t("Images", "Изображения")}
+                    <select
+                      value={
+                        k === "input"
+                          ? Array.isArray(inputs)
+                            ? String(inputs.includes("image"))
+                            : ""
+                          : String(entry.capabilities?.[k] ?? "")
+                      }
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (k === "input") set(modality(entry, v));
+                        else
+                          set(
+                            cloneEdit(
+                              entry,
+                              ["capabilities", k],
+                              v === "" ? undefined : v === "true",
+                            ),
+                          );
+                      }}
+                    >
+                      <option value="">{t("Inherit", "От провайдера")}</option>
+                      <option value="true">{t("On", "Включено")}</option>
+                      <option value="false">{t("Off", "Выключено")}</option>
+                    </select>
+                  </label>
+                  {k === "input" && (
+                    <button type="button" onClick={() => request("vision")}>
+                      {t("Test image input", "Проверить изображения")}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div hidden={tab !== 1}>
+              <Templates entry={entry} set={set} />
+            </div>
+            <div hidden={tab !== 2}>
+              {Object.entries(defs["Config.ModelEncoded"].properties).map(
+                ([k, s]) => (
+                  <Field
+                    key={k}
+                    name={k}
+                    spec={s as Obj}
+                    value={entry[k]}
+                    set={(v) => set(cloneEdit(entry, [k], v))}
+                  />
+                ),
+              )}
+            </div>
+          </fieldset>
+          <ErrorBox error={error} />
+        </div>
         <footer>
           <button type="button" onClick={() => set({})}>
             {t("Defaults", "По умолчанию")}
