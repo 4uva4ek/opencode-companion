@@ -61,7 +61,7 @@ function App() {
     >({}),
     [error, notify] = useState(""),
     [busy, setBusy] = useState(false),
-    [version, setVersion] = useState(""),
+    [updatesOpen, setUpdatesOpen] = useState(false),
     [collapsed, collapse] = useState(false);
   const draft = drafts[page],
     doc = draft?.base ?? latest,
@@ -171,7 +171,7 @@ function App() {
           <div className="asidefoot">
             <button
               title={t("Check for updates", "Проверить обновления")}
-              onClick={() => setVersion("open")}
+              onClick={() => setUpdatesOpen(true)}
             >
               <Download size={15} />
               <span>v{version}</span>
@@ -256,7 +256,7 @@ function App() {
           </div>
         </main>
       </div>
-      {version && <Updates close={() => setVersion("")} />}
+      {updatesOpen && <Updates close={() => setUpdatesOpen(false)} />}
     </Locale.Provider>
   );
 }

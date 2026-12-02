@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import assert from "node:assert/strict";
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+const { version } = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+);
 let browser;
 try {
   browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -323,8 +327,13 @@ try {
   await p.getByRole("button", { name: "Применить" }).click();
   await p.getByRole("button", { name: "Сохранить", exact: true }).click();
   await p.waitForFunction(() => window.saved.agents.planner);
-  await p.getByTitle("Проверить обновления").click();
+  const updatesButton = p.getByTitle("Проверить обновления");
+  assert.equal(await updatesButton.innerText(), "v" + version);
+  await updatesButton.click();
+  assert.equal(await updatesButton.innerText(), "v" + version);
   await p.getByText(/Установлена актуальная версия/).waitFor();
+  await p.keyboard.press("Escape");
+  assert.equal(await updatesButton.innerText(), "v" + version);
   assert.deepEqual(errors, []);
   console.log(
     "PASS RU layout 700/820/1080, compact rows, 11 context presets, server context, behavior presets, generation overrides, isolated MCP/settings drafts, old DB action, teams, updates",
