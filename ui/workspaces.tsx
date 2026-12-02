@@ -54,7 +54,18 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
     if (
       !["add", "open"].includes(action) &&
       !force &&
-      !(await confirmAction(action + " · " + r.path + "?"))
+      !(await confirmAction(
+        (
+          {
+            archive: t("Archive", "Архивировать"),
+            restore: t("Restore", "Восстановить"),
+            remove: t("Remove worktree", "Удалить рабочее дерево"),
+          } as Record<string, string>
+        )[action] +
+          " · " +
+          r.path +
+          "?",
+      ))
     )
       return;
     try {
@@ -86,7 +97,7 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
     <>
       <div className="subhead">
         <span>
-          {rows.length} {t("folders", "папок")}
+          {t("Folders", "Папки")} · {rows.length}
         </span>
         <div className="actions">
           <button disabled={busy} onClick={refresh}>
@@ -129,7 +140,7 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
             <b>{r.path.split(/[\\/]/).at(-1)}</b>
             <code>{r.path}</code>
             <small>
-              {r.sessions} {t("sessions", "сессий")} ·{" "}
+              {t("Sessions", "Сессии")} · {r.sessions} ·{" "}
               {r.exists
                 ? t("On disk", "На диске")
                 : t("Missing folder", "Папка отсутствует")}
@@ -145,6 +156,7 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
               : t("Exclude", "Исключить")}
           </button>
           <button
+            disabled={r.can_remove === false}
             onClick={() =>
               change(r.tree ? "remove" : r.archived ? "restore" : "archive", r)
             }

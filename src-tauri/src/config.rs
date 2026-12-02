@@ -89,6 +89,9 @@ fn replace(path: &Path, original: Option<&str>, text: &str) -> Result<()> {
             )))
             .map_err(msg)?;
     }
+    if read(path)?.as_deref() != original {
+        return Err("File changed on disk. Reload and retry.".into());
+    }
     next.persist(path).map_err(msg)?;
     Ok(())
 }

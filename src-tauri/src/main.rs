@@ -16,7 +16,12 @@ async fn connected_models() -> Result<Vec<String>> {
     Ok(workspaces::cli(&["models"])
         .await?
         .lines()
-        .filter(|s| s.contains('/'))
+        .map(str::trim)
+        .filter(|s| {
+            !s.chars().any(char::is_whitespace)
+                && s.split_once('/')
+                    .is_some_and(|(p, m)| !p.is_empty() && !m.is_empty())
+        })
         .map(str::to_owned)
         .collect())
 }

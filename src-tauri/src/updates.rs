@@ -25,8 +25,10 @@ fn asset(release: &Value) -> Result<(Update, Option<&Value>)> {
         .as_str()
         .ok_or("Missing release version")?;
     let version = Version::parse(tag.trim_start_matches('v')).map_err(msg)?;
-    let available =
-        version > Version::parse(env!("CARGO_PKG_VERSION")).map_err(msg)? && version.pre.is_empty();
+    let available = version > Version::parse(env!("CARGO_PKG_VERSION")).map_err(msg)?
+        && version.pre.is_empty()
+        && release["prerelease"] != true
+        && release["draft"] != true;
     let arch = match std::env::consts::ARCH {
         "aarch64" => "aarch64",
         "x86_64" => "x64",
@@ -150,5 +152,24 @@ fn launch(path: PathBuf) -> Result<()> {
         let mut command = command;
         command.spawn().map_err(msg)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn only_a_new_stable_version_can_be_installed() {
+        for (tag, available) in [
+            ("v0.8.1", false),
+            ("v0.8.2-beta.1", false),
+            ("v0.10.0", true),
+        ] {
+            let release = json!({"tag_name":tag,"assets":[]});
+            let (info, asset) = asset(&release).unwrap();
+            assert_eq!(info.available, available);
+            assert!(asset.is_none());
+        }
     }
 }

@@ -6,6 +6,7 @@ interface Recipe {
   name: string;
   config: Obj;
   note?: string;
+  listing?: string;
 }
 const starter: Recipe[] = [
   {
@@ -121,16 +122,36 @@ function recipe(p: Obj): Obj | null {
     ...(Object.keys(environment).length ? { environment } : {}),
   };
 }
+function webUrl(input: unknown) {
+  try {
+    const u = new URL(String(input));
+    return ["http:", "https:"].includes(u.protocol) &&
+      !u.username &&
+      !u.password
+      ? u
+      : null;
+  } catch {
+    return null;
+  }
+}
 function catalogRows(data: Obj, source: string): Recipe[] {
   const result: Recipe[] = [];
   if (source === "registry") {
+    const seen = new Set<string>();
     for (const item of data.servers ?? []) {
       const s = item.server ?? item;
+      const meta =
+        item._meta?.["io.modelcontextprotocol.registry/official"] ?? {};
+      if (
+        !s.name ||
+        seen.has(s.name) ||
+        meta.isLatest === false ||
+        (meta.status ?? "active") !== "active"
+      )
+        continue;
+      seen.add(s.name);
       for (const r of s.remotes ?? []) {
-        if (
-          !["streamable-http", "sse"].includes(r.type) ||
-          !/^https?:\/\//.test(r.url)
-        )
+        if (!["streamable-http", "sse"].includes(r.type) || !webUrl(r.url))
           continue;
         const headers = mapping(r.headers);
         result.push({
@@ -157,13 +178,16 @@ function catalogRows(data: Obj, source: string): Recipe[] {
     }
   } else
     for (const s of data[source === "glama" ? "servers" : "connectors"] ?? []) {
-      if (s.deprecatedAt) continue;
+      const listing = webUrl(s.url);
+      if (s.deprecatedAt || listing?.hostname !== "glama.ai") continue;
       const c = s.connection;
       result.push({
         name: s.name ?? s.slug,
+        listing: listing.href,
         note: (s.isBoosted ? "Sponsored · " : "") + (s.description ?? ""),
         config:
           c?.transport === "streamable_http" &&
+          webUrl(c.url) &&
           ["none", "oauth2"].includes(c.authType ?? "none")
             ? {
                 type: "remote",
@@ -259,6 +283,11 @@ export function Catalog({
         <div className="row" key={i}>
           <div className="grow">
             <b>{r.name}</b>
+            {r.listing && (
+              <a href={r.listing} target="_blank" rel="noreferrer">
+                Glama ↗
+              </a>
+            )}
             <small>
               {r.note ?? r.config.url ?? r.config.command?.join(" ")}
             </small>

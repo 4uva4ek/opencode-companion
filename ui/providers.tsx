@@ -7,14 +7,12 @@ import {
   SlidersHorizontal,
   Trash2,
   Radio,
-  Plus,
   RefreshCw,
 } from "lucide-react";
-import { Add, Dialog, EntryEditor, Empty, Field, useT } from "./common";
-import { cloneEdit, defs, type Obj } from "./store";
+import { Add, Dialog, EntryEditor, Empty, useT } from "./common";
+import { cloneEdit, object, type Obj } from "./store";
 import type { PageProps } from "./app";
-import { Templates } from "./templates";
-import { probe } from "./vision";
+import { ModelEditor } from "./model-editor";
 type Remote = { id: string; entry: Obj };
 export function Providers({ data, update, notify }: PageProps) {
   const t = useT(),
@@ -30,6 +28,7 @@ export function Providers({ data, update, notify }: PageProps) {
     }>(),
     [work, setWork] = useState(false),
     [query, filter] = useState(""),
+    [chosen, choose] = useState<string[]>([]),
     [suggest, setSuggest] = useState<Obj[] | null>(null);
   const id = Object.hasOwn(providers, selected) ? selected : ids[0],
     p = providers[id] ?? {},
@@ -62,6 +61,7 @@ export function Providers({ data, update, notify }: PageProps) {
   }
   useEffect(() => {
     filter("");
+    choose([]);
     setListing(undefined);
   }, [key]);
   async function scan() {
@@ -110,11 +110,18 @@ export function Providers({ data, update, notify }: PageProps) {
         });
       else if (
         r.entry.capabilities?.input &&
-        !Object.hasOwn(result[r.id].capabilities ?? {}, "input")
+        object(result[r.id].capabilities ?? {}) &&
+        !Object.hasOwn(result[r.id].capabilities ?? {}, "input") &&
+        (!Object.hasOwn(result[r.id].capabilities ?? {}, "output") ||
+          (Array.isArray(result[r.id].capabilities.output) &&
+            result[r.id].capabilities.output.every(
+              (m: unknown) => typeof m === "string",
+            )))
       )
         result[r.id] = {
           ...result[r.id],
           capabilities: {
+            output: ["text"],
             ...result[r.id].capabilities,
             input: r.entry.capabilities.input,
           },
@@ -199,8 +206,39 @@ export function Providers({ data, update, notify }: PageProps) {
                   : t("Discover", "Проверить сервер")}
               </button>
               {remote && (
-                <button onClick={() => sync(remote.models)}>
-                  {t("Sync all", "Синхронизировать все")}
+                <button
+                  onClick={() =>
+                    sync(
+                      chosen.length
+                        ? remote.models.filter((x) => chosen.includes(x.id))
+                        : remote.models,
+                    )
+                  }
+                >
+                  {chosen.length
+                    ? t("Sync selected", "Добавить выбранные")
+                    : t("Sync all", "Синхронизировать все")}
+                </button>
+              )}
+              {chosen.some((k) => Object.hasOwn(models, k)) && (
+                <button
+                  onClick={async () => {
+                    if (
+                      !(await confirmAction(
+                        t(
+                          "Remove selected models from configuration?",
+                          "Удалить выбранные модели из конфигурации?",
+                        ),
+                      ))
+                    )
+                      return;
+                    const next = { ...models };
+                    for (const k of chosen) delete next[k];
+                    patch(["models"], next);
+                    choose([]);
+                  }}
+                >
+                  {t("Remove selected", "Удалить выбранные")}
                 </button>
               )}
             </div>
@@ -222,93 +260,45 @@ export function Providers({ data, update, notify }: PageProps) {
               ...(remote?.models.map((x) => x.id) ?? []),
             ]),
           )
-            .filter((k) => k.toLowerCase().includes(query.toLowerCase()))
             .sort()
             .map((k) => {
-              const configured = Object.hasOwn(models, k),
-                m = models[k] ?? {},
-                r = remote?.models.find((x) => x.id === k),
-                inputs = m.capabilities?.input ?? ["text"];
+              const r = remote?.models.find((x) => x.id === k),
+                configured = Object.hasOwn(models, k),
+                name = models[k]?.name || r?.entry.name || k;
+              if (!(k + " " + name).toLowerCase().includes(query.toLowerCase()))
+                return null;
               return (
-                <div className="row" key={k}>
+                <div className="row model-row" key={k}>
+                  <input
+                    type="checkbox"
+                    aria-label={t("Select", "Выбрать") + " " + k}
+                    checked={chosen.includes(k)}
+                    onChange={(e) =>
+                      choose(
+                        e.target.checked
+                          ? [...chosen, k]
+                          : chosen.filter((x) => x !== k),
+                      )
+                    }
+                  />
                   <div className="grow">
-                    <b>{m.name ?? k}</b>
-                    <code>
-                      {k}
-                      {remote && !r
-                        ? " · " + t("missing", "нет на сервере")
-                        : ""}
-                    </code>
+                    <b>{name}</b>
+                    {name !== k && <code>{k}</code>}
                   </div>
-                  {configured ? (
-                    <>
-                      <button
-                        aria-pressed={!m.disabled}
-                        onClick={() =>
-                          patch(
-                            ["models", k, "disabled"],
-                            m.disabled ? undefined : true,
-                          )
-                        }
-                      >
-                        {t("Display", "Показ")}
-                      </button>
-                      <button
-                        aria-pressed={!!m.capabilities?.tools}
-                        onClick={() =>
-                          patch(
-                            ["models", k, "capabilities", "tools"],
-                            !m.capabilities?.tools,
-                          )
-                        }
-                      >
-                        Tools
-                      </button>
-                      <button
-                        aria-pressed={inputs.includes("image")}
-                        onClick={() =>
-                          patch(["models", k, "capabilities"], {
-                            output: ["text"],
-                            ...m.capabilities,
-                            input: inputs.includes("image")
-                              ? inputs.filter((x: string) => x !== "image")
-                              : [...inputs, "image"],
-                          })
-                        }
-                      >
-                        {t("Images", "Изображения")}
-                      </button>
-                      <button
-                        title={t("Edit model", "Настроить модель")}
-                        onClick={() => editModel(k)}
-                      >
-                        <SlidersHorizontal size={14} />
-                      </button>
-                      <button
-                        title={t("Remove model", "Удалить модель")}
-                        onClick={async () => {
-                          if (
-                            await confirmAction(
-                              t("Remove model", "Удалить модель") +
-                                " " +
-                                k +
-                                "?",
-                            )
-                          )
-                            patch(["models", k], undefined);
-                        }}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </>
-                  ) : (
-                    r && (
-                      <button onClick={() => sync([r])}>
-                        <Plus size={14} />
-                        {t("Sync", "Добавить")}
-                      </button>
-                    )
-                  )}
+                  <small>
+                    {!configured
+                      ? t("New", "Новая")
+                      : remote && !r
+                        ? t("Missing", "Нет на сервере")
+                        : t("Configured", "В конфигурации")}
+                  </small>
+                  <button
+                    aria-label={t("Edit model", "Настроить модель") + " " + k}
+                    title={t("Model settings", "Настройки модели")}
+                    onClick={() => editModel(k)}
+                  >
+                    <SlidersHorizontal size={14} />
+                  </button>
                 </div>
               );
             })}
@@ -372,65 +362,18 @@ export function Providers({ data, update, notify }: PageProps) {
         </EntryEditor>
       )}
       {model && (
-        <EntryEditor
-          title={model}
-          name={model}
-          existing
-          entry={models[model]}
+        <ModelEditor
+          key={id + "/" + model}
+          id={model}
+          initial={
+            models[model] ??
+            remote?.models.find((x) => x.id === model)?.entry ??
+            {}
+          }
+          provider={p}
           close={() => editModel(null)}
-          submit={(_, v) => patch(["models", model], v)}
-        >
-          {(v, set) => (
-            <>
-              <Templates entry={v} set={set} />
-              <button
-                type="button"
-                onClick={async () => {
-                  if (
-                    !(await confirmAction(
-                      t(
-                        "Send two synthetic images to this model? Generation may incur charges.",
-                        "Отправить модели два тестовых изображения? Возможна плата за генерацию.",
-                      ),
-                    ))
-                  )
-                    return;
-                  try {
-                    await probe(p, model, v);
-                    set({
-                      ...v,
-                      capabilities: {
-                        output: ["text"],
-                        ...v.capabilities,
-                        input: [
-                          ...new Set([
-                            ...(v.capabilities?.input ?? ["text"]),
-                            "image",
-                          ]),
-                        ],
-                      },
-                    });
-                  } catch (e) {
-                    notify(String(e));
-                  }
-                }}
-              >
-                {t("Test image input", "Проверить изображения")}
-              </button>
-              {Object.entries(defs["Config.ModelEncoded"].properties).map(
-                ([k, s]) => (
-                  <Field
-                    key={k}
-                    name={k}
-                    spec={s as Obj}
-                    value={v[k]}
-                    set={(value) => set(cloneEdit(v, [k], value))}
-                  />
-                ),
-              )}
-            </>
-          )}
-        </EntryEditor>
+          apply={(v) => patch(["models", model], v)}
+        />
       )}
       {suggest && (
         <Dialog

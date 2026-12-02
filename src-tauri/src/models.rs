@@ -37,6 +37,22 @@ pub async fn fetch(r: RequestBuilder) -> Result<Value> {
         .await
         .map_err(msg)
 }
+fn authorized(mut r: RequestBuilder, settings: &Value) -> RequestBuilder {
+    let headers = settings["headers"].as_object();
+    if !headers.is_some_and(|h| h.keys().any(|k| k.eq_ignore_ascii_case("authorization"))) {
+        if let Some(key) = settings["apiKey"].as_str() {
+            r = r.bearer_auth(resolve(key))
+        }
+    }
+    if let Some(h) = headers {
+        for (k, v) in h {
+            if let Some(value) = v.as_str() {
+                r = r.header(k, resolve(value))
+            }
+        }
+    }
+    r
+}
 fn contains(v: &Value, key: &str) -> bool {
     v.as_array().is_some_and(|a| a.iter().any(|i| i == key))
 }
@@ -113,19 +129,7 @@ pub async fn discover(settings: Value) -> Result<Value> {
         .find_map(|s| base.strip_suffix(s))
         .unwrap_or(base);
     let c = client(6)?;
-    let auth = |mut r: RequestBuilder| {
-        if let Some(key) = settings["apiKey"].as_str() {
-            r = r.bearer_auth(resolve(key))
-        }
-        if let Some(h) = settings["headers"].as_object() {
-            for (k, v) in h {
-                if let Some(s) = v.as_str() {
-                    r = r.header(k, resolve(s))
-                }
-            }
-        }
-        r
-    };
+    let auth = |r| authorized(r, &settings);
     let mut models = Vec::new();
     if let Ok(v) = fetch(auth(c.get(format!("{root}/api/tags")))).await {
         if let Some(items) = v["models"].as_array() {
@@ -192,9 +196,21 @@ pub async fn discover(settings: Value) -> Result<Value> {
     let v = fetch(auth(c.get(format!("{base}/models")))).await?;
     for i in v["data"].as_array().ok_or("Invalid model list")? {
         if let Some(id) = i["id"].as_str() {
-            if ["embed", "rerank", "whisper", "tts-"]
+            let lower = id.to_lowercase();
+            if lower.starts_with("image")
+                || lower.contains("/image")
+                || lower.contains("-image")
+                || [
+                    "embed",
+                    "rerank",
+                    "whisper",
+                    "tts",
+                    "dall-e",
+                    "moderation",
+                    "transcribe",
+                ]
                 .iter()
-                .any(|s| id.to_lowercase().contains(s))
+                .any(|s| lower.contains(s))
             {
                 continue;
             }
@@ -215,6 +231,22 @@ pub async fn discover(settings: Value) -> Result<Value> {
 mod tests {
     use super::*;
     #[test]
+    fn explicit_authorization_wins_over_api_key() {
+        let req = authorized(
+            Client::new().get("http://localhost"),
+            &json!({"apiKey":"fallback","headers":{"authorization":"Custom fixture"}}),
+        )
+        .build()
+        .unwrap();
+        let values = req
+            .headers()
+            .get_all("authorization")
+            .iter()
+            .collect::<Vec<_>>();
+        assert_eq!(values.len(), 1);
+        assert_eq!(values[0], "Custom fixture");
+    }
+    #[test]
     fn uncertain_metadata() {
         assert_eq!(
             vision(&json!({"vision":false,"input_modalities":["image"]})),
@@ -230,17 +262,10 @@ pub async fn vision_response(settings: Value, model: String, image: String) -> R
         return Err("Invalid test image".into());
     }
     let base = resolve(settings["baseURL"].as_str().ok_or("Missing baseURL")?);
-    let mut r = client(60)?.post(format!("{}/chat/completions", base.trim_end_matches('/')));
-    if let Some(key) = settings["apiKey"].as_str() {
-        r = r.bearer_auth(resolve(key))
-    }
-    if let Some(headers) = settings["headers"].as_object() {
-        for (k, v) in headers {
-            if let Some(s) = v.as_str() {
-                r = r.header(k, resolve(s))
-            }
-        }
-    }
+    let r = authorized(
+        client(60)?.post(format!("{}/chat/completions", base.trim_end_matches('/'))),
+        &settings,
+    );
     let body = json!({"model":model,"stream":false,"temperature":0,"max_tokens":192,"messages":[{"role":"user","content":[{"type":"text","text":"Read the four shapes in the image. Return only a JSON array of four strings 'color shape' in top-left, top-right, bottom-left, bottom-right order. Colors: red, green, blue, yellow, magenta, cyan. Shapes: square, circle, triangle."},{"type":"image_url","image_url":{"url":image}}]}]});
     let v = fetch(r.json(&body)).await?;
     v["choices"][0]["message"]["content"]

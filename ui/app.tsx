@@ -1,3 +1,4 @@
+import { SettingsPanel } from "./settings-panel";
 import { confirmAction } from "./question";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,17 +16,8 @@ import {
   ChevronRight,
   Download,
 } from "lucide-react";
-import {
-  load,
-  save,
-  decode,
-  equal,
-  sections,
-  cloneEdit,
-  type Obj,
-  type Document,
-} from "./store";
-import { Locale, Field, ErrorBox, Dialog } from "./common";
+import { load, save, decode, equal, type Obj, type Document } from "./store";
+import { Locale, ErrorBox } from "./common";
 import { Providers } from "./providers";
 import { Agents, Mcp } from "./integrations";
 import { Workspaces } from "./workspaces";
@@ -49,30 +41,47 @@ function App() {
     {
       key: "workspaces",
       name: t("Workspaces", "Рабочие пространства"),
+      short: t("Workspaces", "Проекты"),
       icon: FolderOpen,
     },
     {
       key: "agents",
       name: t("Agents and teams", "Агенты и команды"),
+      short: t("Agents", "Агенты"),
       icon: Users,
     },
     { key: "mcp", name: "MCP", icon: Blocks },
     { key: "settings", name: t("Settings", "Настройки"), icon: Settings2 },
   ];
   const [page, setPage] = useState("providers"),
-    [doc, setDoc] = useState<Document>(),
-    [data, update] = useState<Obj>({}),
+    [latest, setDoc] = useState<Document>(),
+    [drafts, setDrafts] = useState<
+      Record<string, { base: Document; data: Obj }>
+    >({}),
     [error, notify] = useState(""),
     [busy, setBusy] = useState(false),
-    [search, filter] = useState(""),
     [version, setVersion] = useState(""),
     [collapsed, collapse] = useState(false);
+  const draft = drafts[page],
+    doc = draft?.base ?? latest,
+    data = draft?.data ?? (latest ? decode(latest) : {});
+  function update(next: Obj) {
+    if (doc)
+      setDrafts((all) => ({ ...all, [page]: { base: doc, data: next } }));
+  }
+  function forgetDraft() {
+    setDrafts((all) => {
+      const next = { ...all };
+      delete next[page];
+      return next;
+    });
+  }
   const dirty = !!doc && !equal(data, decode(doc));
   async function reload() {
     try {
       const next = await load();
-      const d = decode(next);
-      update(d);
+      decode(next);
+      forgetDraft();
       setDoc(next);
       notify("");
     } catch (e) {
@@ -100,7 +109,35 @@ function App() {
     try {
       const result = await save("config", doc, data);
       setDoc(result);
-      update(decode(result));
+      forgetDraft();
+      notify("");
+    } catch (e) {
+      notify(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function resetConfig() {
+    if (
+      !(await confirmAction(
+        t(
+          "Reset the entire OpenCode configuration and discard all drafts? A backup will be kept.",
+          "Сбросить конфигурацию OpenCode и все черновики? Текущий файл будет сохранён в резервной копии.",
+        ),
+      ))
+    )
+      return;
+    setBusy(true);
+    try {
+      const current = await load();
+      const result = await invoke<Document>("save_document", {
+        kind: "config",
+        expectedPath: current.path,
+        original: current.text,
+        text: "{}\n",
+      });
+      setDoc(result);
+      setDrafts({});
       notify("");
     } catch (e) {
       notify(String(e));
@@ -118,7 +155,7 @@ function App() {
           </div>
           <div className="companion">Companion</div>
           <nav>
-            {tabs.map(({ key, name, icon: Icon }) => (
+            {tabs.map(({ key, name, short, icon: Icon }) => (
               <button
                 key={key}
                 title={name}
@@ -126,7 +163,7 @@ function App() {
                 onClick={() => setPage(key)}
               >
                 <Icon size={17} />
-                <span>{name}</span>
+                <span>{short ?? name}</span>
               </button>
             ))}
           </nav>
@@ -151,7 +188,10 @@ function App() {
         </aside>
         <main>
           <div className="bar">
-            <button aria-label="Sidebar" onClick={() => collapse(!collapsed)}>
+            <button
+              aria-label={t("Sidebar", "Боковое меню")}
+              onClick={() => collapse(!collapsed)}
+            >
               <PanelLeft size={16} />
             </button>
             <span>Companion</span>
@@ -162,6 +202,11 @@ function App() {
             <header>
               <h1>{tabs.find((x) => x.key === page)?.name}</h1>
               <div className="actions">
+                {page === "settings" && (
+                  <button disabled={busy} onClick={resetConfig}>
+                    {t("Reset configuration", "Сбросить конфигурацию")}
+                  </button>
+                )}
                 <button
                   title={t("Reload configuration", "Перечитать конфигурацию")}
                   disabled={busy}
@@ -197,31 +242,7 @@ function App() {
               {page === "mcp" && <Mcp {...props} />}
               {page === "workspaces" && <Workspaces notify={notify} />}
               {page === "settings" && (
-                <>
-                  <input
-                    type="search"
-                    value={search}
-                    onChange={(e) => filter(e.target.value)}
-                    placeholder={t("Search settings…", "Поиск настроек…")}
-                  />
-                  <div className="settings">
-                    {Object.entries(sections)
-                      .filter(([k, s]) =>
-                        (k + " " + JSON.stringify(s))
-                          .toLowerCase()
-                          .includes(search.toLowerCase()),
-                      )
-                      .map(([k, s]) => (
-                        <Field
-                          key={k}
-                          name={k}
-                          spec={s}
-                          value={data[k]}
-                          set={(v) => update(cloneEdit(data, [k], v))}
-                        />
-                      ))}
-                  </div>
-                </>
+                <SettingsPanel data={data} update={update} />
               )}
             </fieldset>
           </section>

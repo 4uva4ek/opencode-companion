@@ -10,7 +10,9 @@
     "package": "tauri build",
     "predev": "node scripts/compile-schema.mjs",
     "prebuild": "node scripts/compile-schema.mjs",
-    "test": "node scripts/compile-schema.mjs && node scripts/test-ui.mjs"
+    "test": "node scripts/compile-schema.mjs && node scripts/test-ui.mjs",
+    "test:ui": "node scripts/test-desktop-ui.mjs",
+    "pretest:ui": "npm run build"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
@@ -25,6 +27,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.2",
     "prettier": "^3.10.1",
     "typescript": "^5.8",
     "vite": "^7"

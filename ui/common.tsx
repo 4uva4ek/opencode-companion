@@ -6,6 +6,7 @@ import {
   useContext,
   type ReactNode,
 } from "react";
+import strings from "./field-text.json";
 import { X, Plus, ChevronRight } from "lucide-react";
 import { pretty, object, defs, type Obj } from "./store";
 export type T = (en: string, ru: string) => string;
@@ -20,6 +21,7 @@ export function Dialog({
   children: ReactNode;
   close: () => void;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -30,7 +32,7 @@ export function Dialog({
     <dialog ref={ref} onCancel={close}>
       <header>
         <h2>{title}</h2>
-        <button aria-label="Close" onClick={close}>
+        <button aria-label={t("Close", "Закрыть")} onClick={close}>
           <X size={17} />
         </button>
       </header>
@@ -133,6 +135,12 @@ export function Field({
 }) {
   const t = useT();
   if (spec.$ref) spec = defs[spec.$ref.split("/").pop()];
+  const label = (strings.fields as Record<string, string[]>)[name];
+  if (label) {
+    name = t(label[0], label[1]);
+    spec = { ...spec, description: t(spec.description ?? label[2], label[3]) };
+  }
+
   if (spec.type === "array" && spec.items?.type === "string") {
     const items: string[] = Array.isArray(value) ? value : [];
     return (
@@ -182,7 +190,14 @@ export function Field({
           <option value="">{t("Inherit", "По умолчанию")}</option>
           {choices.map((v: any) => (
             <option key={String(v)} value={JSON.stringify(v)}>
-              {String(v)}
+              {v === true
+                ? t("Enabled", "Включено")
+                : v === false
+                  ? t("Disabled", "Выключено")
+                  : t(
+                      String(v),
+                      (strings.enums as Record<string, string>)[v] ?? String(v),
+                    )}
             </option>
           ))}
         </select>

@@ -1,3 +1,5 @@
+import teamCopy from "./team-text.json";
+import { ModelPicker } from "./model-picker";
 import { confirmAction } from "./question";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -24,7 +26,7 @@ export function Agents({ data, update, notify }: PageProps) {
     agents: Record<string, Obj> = data.agents ?? {},
     [edit, setEdit] = useState<string | null>(null),
     [team, setTeam] = useState(false),
-    [refs, setRefs] = useState<string[]>([]),
+    [refs, setRefs] = useState<string[] | null>(null),
     [planner, lead] = useState("planner"),
     [delegate, only] = useState(true),
     [defaultAgent, makeDefault] = useState(false),
@@ -44,13 +46,17 @@ export function Agents({ data, update, notify }: PageProps) {
       .then(setCatalog)
       .catch(() => {});
   }, []);
-  const models = new Set(refs);
+  const models = new Set(refs ?? []);
   for (const [id, p] of Object.entries(data.providers ?? {}) as [string, Obj][])
     for (const [k, m] of Object.entries(p.models ?? {}) as [string, Obj][]) {
       const ref = id + "/" + k;
       if (m.disabled) models.delete(ref);
-      else models.add(ref);
+      else if (refs === null) models.add(ref);
     }
+  const teamText = (key: string) => {
+    const [en, ru] = (teamCopy as Record<string, string[]>)[key] ?? [key, key];
+    return t(en, ru);
+  };
   function build() {
     try {
       const names = [planner, ...workers.map((x) => x.name)];
@@ -67,10 +73,21 @@ export function Agents({ data, update, notify }: PageProps) {
       let result = cloneEdit(data, ["agents", planner], {
         mode: "primary",
         ...(model ? { model } : {}),
-        system:
-          "Plan tasks and delegate to " +
-          workers.map((w) => w.name).join(", ") +
-          ".",
+        description: teamText("team.plannerDescription"),
+        system: teamText(
+          delegate ? "team.plannerPrompt" : "team.plannerPromptHands",
+        ).replace(
+          "{workers}",
+          workers
+            .map(
+              (w) =>
+                "- " +
+                w.name +
+                ": " +
+                teamText("role." + w.role + ".description"),
+            )
+            .join("\n"),
+        ),
         permissions: [
           ...(delegate ? [rule("edit", "deny"), rule("bash", "deny")] : []),
           rule("task", "deny"),
@@ -80,7 +97,8 @@ export function Agents({ data, update, notify }: PageProps) {
       for (const w of workers) {
         result = cloneEdit(result, ["agents", w.name], {
           mode: "subagent",
-          description: w.role,
+          description: teamText("role." + w.role + ".description"),
+          system: teamText("role." + w.role + ".prompt"),
           ...(w.model ? { model: w.model } : {}),
           permissions: [
             ...(["tester", "reviewer", "researcher"].includes(w.role)
@@ -117,39 +135,16 @@ export function Agents({ data, update, notify }: PageProps) {
     update(next);
   }
   const picker = (v: string, set: (v: string) => void) => (
-    <input
-      list="connected"
-      placeholder={t("Inherited model", "Модель по умолчанию")}
+    <ModelPicker
       value={v}
-      onChange={(e) => set(e.target.value)}
+      set={set}
+      models={models}
+      catalog={catalog}
+      providers={data.providers ?? {}}
     />
   );
   return (
     <>
-      <datalist id="connected">
-        {Array.from(models)
-          .sort()
-          .map((m) => {
-            const slash = m.indexOf("/"),
-              provider = m.slice(0, slash),
-              id = m.slice(slash + 1),
-              info = catalog[provider]?.models?.[id],
-              local = data.providers?.[provider]?.models?.[id];
-            const labels = [
-              info?.name,
-              info?.cost && info.cost.input === 0 && info.cost.output === 0
-                ? t("Free", "Бесплатная")
-                : "",
-              (local?.capabilities?.tools ?? info?.tool_call) ? "Tools" : "",
-              local?.limit?.context ?? info?.limit?.context,
-            ].filter(Boolean);
-            return (
-              <option value={m} key={m}>
-                {labels.join(" · ")}
-              </option>
-            );
-          })}
-      </datalist>
       <div className="subhead">
         <span>
           {Object.keys(agents).length} {t("configured", "в конфигурации")}
@@ -195,15 +190,23 @@ export function Agents({ data, update, notify }: PageProps) {
       )}
       {edit !== null && (
         <EntryEditor
-          existing={!!edit}
           title={t("Agent", "Агент")}
           name={edit}
           entry={agents[edit] ?? { mode: "all" }}
           close={() => setEdit(null)}
           submit={(k, v) => {
-            if (!edit && Object.hasOwn(agents, k))
+            if (edit !== k && Object.hasOwn(agents, k))
               throw Error("ID already exists");
-            update(cloneEdit(data, ["agents", k], v));
+            const next = cloneEdit(data, ["agents", k], v);
+            if (edit && edit !== k) {
+              delete next.agents[edit];
+              if (next.default_agent === edit) next.default_agent = k;
+              for (const a of Object.values(next.agents) as Obj[])
+                for (const r of a.permissions ?? [])
+                  if (r.action === "task" && r.resource === edit)
+                    r.resource = k;
+            }
+            update(next);
           }}
         >
           {(v, set) => (
@@ -275,7 +278,9 @@ export function Agents({ data, update, notify }: PageProps) {
                 >
                   {["coder", "tester", "reviewer", "researcher", "custom"].map(
                     (r) => (
-                      <option key={r}>{r}</option>
+                      <option key={r} value={r}>
+                        {teamText("role." + r)}
+                      </option>
                     ),
                   )}
                 </select>
@@ -321,7 +326,7 @@ export function Mcp({ data, update }: PageProps) {
     <>
       <div className="subhead">
         <span>
-          {Object.keys(servers).length} {t("servers", "серверов")}
+          {t("Servers", "Серверы")} · {Object.keys(servers).length}
         </span>
         <div className="actions">
           <button onClick={() => openCatalog(true)}>
@@ -356,13 +361,13 @@ export function Mcp({ data, update }: PageProps) {
             {v.disabled ? t("Disabled", "Выключен") : t("Enabled", "Включён")}
           </button>
           <button
-            title="Edit"
+            title={t("Edit", "Изменить")}
             onClick={() => setEdit({ name: k, config: v, existing: true })}
           >
             <Pencil size={14} />
           </button>
           <button
-            title="Remove"
+            title={t("Remove", "Удалить")}
             onClick={async () => {
               if (
                 await confirmAction(

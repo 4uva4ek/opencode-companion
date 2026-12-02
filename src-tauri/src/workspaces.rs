@@ -159,6 +159,10 @@ fn db_rows(c: &Connection) -> rusqlite::Result<Vec<Value>> {
             ))
         })?
         .collect::<rusqlite::Result<_>>()?;
+    let can_archive = cols.contains("time_archived") && cols.contains("time_updated");
+    for r in &mut rows {
+        r["can_remove"] = json!(can_archive)
+    }
     if columns(c, "worktree")?.contains("directory") {
         let mut stmt = c.prepare("select project_id,directory from worktree")?;
         for r in stmt.query_map([], |r| {
@@ -248,9 +252,13 @@ pub async fn workspaces() -> Result<Vec<Value>> {
     rows.sort_by_key(|r| std::cmp::Reverse(r["active"].as_i64()));
     Ok(rows)
 }
-fn backed_up_database() -> Result<Connection> {
+fn backed_up_database(table: &str, required: &[&str]) -> Result<Connection> {
     let db = database()?;
     let c = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(msg)?;
+    let cols = columns(&c, table).map_err(msg)?;
+    if !required.iter().all(|k| cols.contains(*k)) {
+        return Err("Unsupported workspace database schema".into());
+    }
     c.backup(
         rusqlite::DatabaseName::Main,
         db.with_file_name(format!("opencode.db.bak-model-sync-{}", stamp())),
@@ -297,7 +305,7 @@ pub async fn change_workspace(action: String, id: String, path: String, force: b
                 {
                     return Err(err);
                 }
-                let c = backed_up_database()?;
+                let c = backed_up_database("worktree", &["project_id", "directory"])?;
                 if c.execute(
                     "delete from worktree where project_id=?1 and directory=?2",
                     rusqlite::params![id, path],
@@ -310,7 +318,10 @@ pub async fn change_workspace(action: String, id: String, path: String, force: b
             }
         }
         "archive" | "restore" => {
-            let c = backed_up_database()?;
+            let c = backed_up_database(
+                "project",
+                &["id", "worktree", "time_archived", "time_updated"],
+            )?;
             let time = (stamp() / 1_000_000) as i64;
             let archived = (action == "archive").then_some(time);
             let count=c.execute("update project set time_archived=?1,time_updated=?2 where id=?3 and worktree=?4",rusqlite::params![archived,time,id,path]).map_err(msg)?;

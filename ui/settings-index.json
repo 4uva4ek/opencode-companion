@@ -1,0 +1,635 @@
+{
+  "fields": [
+    {
+      "path": [
+        "$schema"
+      ],
+      "category": "general",
+      "label": [
+        "Schema address",
+        "Адрес схемы",
+        "Schema used by configuration editors.",
+        "Схема проверки и автодополнения конфигурации."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "shell"
+      ],
+      "category": "general",
+      "label": [
+        "Command shell",
+        "Командная оболочка",
+        "Executable used for new terminals and shell commands.",
+        "Путь к оболочке для новых терминалов и команд."
+      ],
+      "effect": "terminal"
+    },
+    {
+      "path": [
+        "model"
+      ],
+      "category": "general",
+      "label": [
+        "Model",
+        "Модель",
+        "Model reference in provider/model format; agents and commands can specify #variant.",
+        "Ссылка provider/model; агенты и команды могут также указать #вариант."
+      ],
+      "effect": "session"
+    },
+    {
+      "path": [
+        "default_agent"
+      ],
+      "category": "general",
+      "label": [
+        "Default agent",
+        "Агент по умолчанию",
+        "Primary agent used when a session has no agent selected.",
+        "Основной агент для сессий, в которых агент ещё не выбран."
+      ],
+      "effect": "session"
+    },
+    {
+      "path": [
+        "update"
+      ],
+      "category": "general",
+      "label": [
+        "Updates",
+        "Обновления",
+        "How OpenCode checks and installs updates.",
+        "Режим проверки и установки обновлений OpenCode."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "share"
+      ],
+      "category": "general",
+      "label": [
+        "Session sharing",
+        "Публикация сессий",
+        "Whether and how sessions may be shared by link.",
+        "Разрешение и режим публикации сессий по ссылке."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "enterprise",
+        "url"
+      ],
+      "category": "general",
+      "label": [
+        "Service URL",
+        "URL сервиса",
+        "Endpoint address used to connect to the service.",
+        "Адрес конечной точки для подключения к сервису."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "username"
+      ],
+      "category": "general",
+      "label": [
+        "User name",
+        "Имя пользователя",
+        "Name displayed in conversations and telemetry identity.",
+        "Имя в разговорах и идентификатор телеметрии."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "permissions"
+      ],
+      "category": "permissions",
+      "label": [
+        "Tool permissions",
+        "Разрешения инструментов",
+        "Ordered rules controlling actions on resources.",
+        "Упорядоченные правила доступа инструментов к ресурсам."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "policies"
+      ],
+      "category": "permissions",
+      "label": [
+        "Resource policies",
+        "Политики ресурсов",
+        "Allow or deny access to providers, tools and integrations.",
+        "Разрешение или запрет доступа к провайдерам, инструментам и интеграциям."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "agents"
+      ],
+      "category": "agents",
+      "label": [
+        "Agent definitions",
+        "Определения агентов",
+        "Named agents with instructions, models and permissions.",
+        "Именованные агенты с инструкциями, моделями и разрешениями."
+      ],
+      "effect": "session"
+    },
+    {
+      "path": [
+        "snapshots"
+      ],
+      "category": "workspace",
+      "label": [
+        "File snapshots",
+        "Снимки файлов",
+        "Keep file snapshots for undo and revert.",
+        "Сохранение снимков файлов для отмены изменений."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "watcher",
+        "ignore"
+      ],
+      "category": "workspace",
+      "label": [
+        "Ignored paths",
+        "Исключённые пути",
+        "Patterns excluded from filesystem watching.",
+        "Шаблоны путей, изменения которых не отслеживаются."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "formatter"
+      ],
+      "category": "workspace",
+      "label": [
+        "Code formatting",
+        "Форматирование кода",
+        "Enable built-in formatters or override their commands.",
+        "Включение встроенных форматтеров или переопределение команд."
+      ],
+      "effect": "services"
+    },
+    {
+      "path": [
+        "lsp"
+      ],
+      "category": "workspace",
+      "label": [
+        "Language servers",
+        "Языковые серверы",
+        "Enable language services and configure custom LSP servers.",
+        "Включение языковых служб и настройка пользовательских LSP-серверов."
+      ],
+      "effect": "services"
+    },
+    {
+      "path": [
+        "media",
+        "image",
+        "auto_resize"
+      ],
+      "category": "context",
+      "label": [
+        "Resize images",
+        "Уменьшать изображения",
+        "Resize images exceeding the configured limits.",
+        "Уменьшать изображения, превышающие заданные лимиты."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "media",
+        "image",
+        "max_width"
+      ],
+      "category": "context",
+      "label": [
+        "Maximum width",
+        "Максимальная ширина",
+        "Maximum image width in pixels.",
+        "Максимальная ширина изображения в пикселях."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "media",
+        "image",
+        "max_height"
+      ],
+      "category": "context",
+      "label": [
+        "Maximum height",
+        "Максимальная высота",
+        "Maximum image height in pixels.",
+        "Максимальная высота изображения в пикселях."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "media",
+        "image",
+        "max_base64_bytes"
+      ],
+      "category": "context",
+      "label": [
+        "Image payload size",
+        "Размер данных изображения",
+        "Maximum base64-encoded image size in bytes.",
+        "Максимальный размер изображения в кодировке base64, в байтах."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "tool_output",
+        "max_lines"
+      ],
+      "category": "context",
+      "label": [
+        "Maximum lines",
+        "Максимум строк",
+        "Maximum tool output lines before truncation.",
+        "Максимальное число строк вывода до обрезки."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "tool_output",
+        "max_bytes"
+      ],
+      "category": "context",
+      "label": [
+        "Maximum bytes",
+        "Максимум байтов",
+        "Maximum tool output bytes before truncation.",
+        "Максимальный объём вывода в байтах до обрезки."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "mcp",
+        "timeout",
+        "startup"
+      ],
+      "category": "mcp",
+      "label": [
+        "Startup timeout (ms)",
+        "Тайм-аут запуска (мс)",
+        "Maximum time to start and initialize a server, in milliseconds.",
+        "Максимальное время запуска и инициализации сервера в миллисекундах."
+      ],
+      "effect": "services"
+    },
+    {
+      "path": [
+        "mcp",
+        "timeout",
+        "catalog"
+      ],
+      "category": "mcp",
+      "label": [
+        "Catalog timeout (ms)",
+        "Тайм-аут каталога (мс)",
+        "Maximum time to list server tools and resources, in milliseconds.",
+        "Максимальное время получения списка инструментов и ресурсов сервера в миллисекундах."
+      ],
+      "effect": "services"
+    },
+    {
+      "path": [
+        "mcp",
+        "timeout",
+        "execution"
+      ],
+      "category": "mcp",
+      "label": [
+        "Execution timeout (ms)",
+        "Тайм-аут выполнения (мс)",
+        "Maximum time for an MCP tool call, in milliseconds.",
+        "Максимальное время вызова инструмента MCP в миллисекундах."
+      ],
+      "effect": "services"
+    },
+    {
+      "path": [
+        "mcp",
+        "servers"
+      ],
+      "category": "mcp",
+      "label": [
+        "Servers",
+        "Серверы",
+        "Named server connections; identifiers must be unique.",
+        "Именованные подключения к серверам; идентификаторы должны быть уникальными."
+      ],
+      "effect": "services"
+    },
+    {
+      "path": [
+        "compaction",
+        "auto"
+      ],
+      "category": "context",
+      "label": [
+        "Automatic compaction",
+        "Автоматическое сжатие",
+        "Automatically compact when the context fills up.",
+        "Автоматически сжимать историю при заполнении контекста."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "compaction",
+        "keep",
+        "tokens"
+      ],
+      "category": "context",
+      "label": [
+        "Token count",
+        "Количество токенов",
+        "Token budget for this operation.",
+        "Бюджет токенов для этой операции."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "compaction",
+        "buffer"
+      ],
+      "category": "context",
+      "label": [
+        "Token reserve",
+        "Резерв токенов",
+        "Space reserved to avoid overflowing the context window.",
+        "Запас для предотвращения переполнения контекстного окна."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "skills"
+      ],
+      "category": "sources",
+      "label": [
+        "Skills",
+        "Навыки",
+        "Additional directories or URLs for discovering skills.",
+        "Дополнительные каталоги и URL для поиска навыков."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "commands"
+      ],
+      "category": "agents",
+      "label": [
+        "Commands",
+        "Команды",
+        "Named slash commands or process command with arguments.",
+        "Именованные слеш-команды либо команда запуска процесса с аргументами."
+      ],
+      "effect": "session"
+    },
+    {
+      "path": [
+        "instructions"
+      ],
+      "category": "sources",
+      "label": [
+        "Instruction sources",
+        "Источники инструкций",
+        "Files, patterns or URLs supplying additional instructions.",
+        "Файлы, шаблоны путей и URL с дополнительными инструкциями."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "references"
+      ],
+      "category": "sources",
+      "label": [
+        "Reference sources",
+        "Справочные источники",
+        "Named local directories or Git repositories for external context.",
+        "Именованные локальные каталоги или Git-репозитории с дополнительным контекстом."
+      ],
+      "effect": "services"
+    },
+    {
+      "path": [
+        "websearch"
+      ],
+      "category": "integrations",
+      "label": [
+        "Web search",
+        "Веб-поиск",
+        "Provider used for internet searches.",
+        "Провайдер для поиска информации в интернете."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "plugins"
+      ],
+      "category": "integrations",
+      "label": [
+        "Plugins",
+        "Плагины",
+        "Plugin packages or local directories and their options.",
+        "Пакеты или локальные каталоги плагинов и их параметры."
+      ],
+      "effect": "services"
+    },
+    {
+      "path": [
+        "worktree",
+        "directory"
+      ],
+      "category": "workspace",
+      "label": [
+        "Path or directory",
+        "Путь или каталог",
+        "Local file or directory path; relative paths follow the OpenCode configuration scope.",
+        "Локальный путь к файлу или каталогу; относительные пути зависят от области конфигурации OpenCode."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "warming"
+      ],
+      "category": "context",
+      "label": [
+        "Session warming",
+        "Поддержание сессий",
+        "Send transient requests to keep recently used sessions warm.",
+        "Периодические служебные запросы для поддержания недавно использованных сессий."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "providers"
+      ],
+      "category": "models",
+      "label": [
+        "Providers",
+        "Провайдеры",
+        "Provider definitions and model overrides; web search can choose a provider ID.",
+        "Определения провайдеров и моделей; для веб-поиска — идентификатор поискового провайдера."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "experimental",
+        "portable_shell_scanner"
+      ],
+      "category": "experimental",
+      "label": [
+        "Portable command scanner",
+        "Переносимый анализатор команд",
+        "Alternative shell parser for permission checks.",
+        "Альтернативный разбор команд оболочки при проверке разрешений."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "experimental",
+        "todo"
+      ],
+      "category": "experimental",
+      "label": [
+        "Task tracking",
+        "Ведение списка задач",
+        "Expose the todowrite tool to agents.",
+        "Предоставить агентам инструмент todowrite для ведения списка задач."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "experimental",
+        "background_compaction"
+      ],
+      "category": "experimental",
+      "label": [
+        "Background compaction",
+        "Фоновое сжатие",
+        "Prepare conversation summaries ahead of time; background requests consume tokens.",
+        "Заранее готовить сводки разговора в фоне; фоновые запросы расходуют токены."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "experimental",
+        "subagent_depth"
+      ],
+      "category": "experimental",
+      "label": [
+        "Subagent depth",
+        "Глубина сабагентов",
+        "Maximum nesting depth; 1 allows children but not grandchildren.",
+        "Максимальная глубина вложенности; 1 разрешает дочерних агентов, но не их потомков."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "experimental",
+        "location_idle_timeout"
+      ],
+      "category": "experimental",
+      "label": [
+        "Workspace idle timeout",
+        "Выгрузка при простое",
+        "Duration such as 60 minutes, or false to keep idle workspace services loaded.",
+        "Время, например 60 minutes, либо false для сохранения служб неактивного пространства."
+      ],
+      "effect": "live"
+    },
+    {
+      "path": [
+        "experimental",
+        "policies"
+      ],
+      "category": "experimental",
+      "label": [
+        "Resource policies",
+        "Политики ресурсов",
+        "Allow or deny access to providers, tools and integrations.",
+        "Разрешение или запрет доступа к провайдерам, инструментам и интеграциям."
+      ],
+      "effect": "live"
+    }
+  ],
+  "categories": {
+    "general": [
+      "General",
+      "Основные"
+    ],
+    "models": [
+      "Models and providers",
+      "Модели и провайдеры"
+    ],
+    "agents": [
+      "Agents and commands",
+      "Агенты и команды"
+    ],
+    "context": [
+      "Context and limits",
+      "Контекст и лимиты"
+    ],
+    "workspace": [
+      "Files and development",
+      "Файлы и разработка"
+    ],
+    "sources": [
+      "Instructions and sources",
+      "Инструкции и источники"
+    ],
+    "integrations": [
+      "Plugins and web search",
+      "Плагины и веб-поиск"
+    ],
+    "permissions": [
+      "Permissions and policies",
+      "Разрешения и политики"
+    ],
+    "experimental": [
+      "Experimental",
+      "Экспериментальные"
+    ],
+    "mcp": [
+      "MCP servers",
+      "Серверы MCP"
+    ]
+  }
+}

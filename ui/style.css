@@ -118,6 +118,8 @@ nav {
   gap: 4px;
 }
 nav button {
+  text-align: left;
+  white-space: nowrap;
   justify-content: flex-start;
   background: none;
   border-color: transparent;
@@ -125,6 +127,9 @@ nav button {
   font-weight: 500;
   min-height: 36px;
   color: var(--sub);
+}
+nav button svg {
+  flex-shrink: 0;
 }
 nav button[aria-current="page"] {
   background: var(--raised);
