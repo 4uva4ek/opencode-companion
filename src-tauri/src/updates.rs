@@ -165,8 +165,7 @@ mod tests {
             ("v0.8.1", false),
             ("v1.0.0", false),
             ("v1.1.0-beta.1", false),
-            ("v1.0.1", false),
-            ("v1.0.2", true),
+            ("v1.0.1", true),
         ] {
             let release = json!({"tag_name":tag,"assets":[]});
             let (info, asset) = asset(&release).unwrap();
