@@ -74,7 +74,7 @@ try {
           case "model_catalog":
             return {};
           case "release":
-            return { tag: "v0.8.1", available: false };
+            return { tag: "v1.0.0", available: false };
           default:
             throw Error(cmd);
         }

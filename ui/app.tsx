@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import { SettingsPanel } from "./settings-panel";
 import { confirmAction } from "./question";
 import React, { useEffect, useState } from "react";
@@ -173,7 +174,7 @@ function App() {
               onClick={() => setVersion("open")}
             >
               <Download size={15} />
-              <span>v0.8.1</span>
+              <span>v{version}</span>
             </button>
             <button
               onClick={() => {
