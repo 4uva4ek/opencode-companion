@@ -269,18 +269,20 @@ export function Providers({ data, update, notify }: PageProps) {
                 return null;
               return (
                 <div className="row model-row" key={k}>
-                  <input
-                    type="checkbox"
-                    aria-label={t("Select", "Выбрать") + " " + k}
-                    checked={chosen.includes(k)}
-                    onChange={(e) =>
-                      choose(
-                        e.target.checked
-                          ? [...chosen, k]
-                          : chosen.filter((x) => x !== k),
-                      )
-                    }
-                  />
+                  <label className="check row-select">
+                    <input
+                      type="checkbox"
+                      aria-label={t("Select", "Выбрать") + " " + k}
+                      checked={chosen.includes(k)}
+                      onChange={(e) =>
+                        choose(
+                          e.target.checked
+                            ? [...chosen, k]
+                            : chosen.filter((x) => x !== k),
+                        )
+                      }
+                    />
+                  </label>
                   <div className="grow">
                     <b>{name}</b>
                     {name !== k && <code>{k}</code>}

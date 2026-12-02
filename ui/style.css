@@ -511,21 +511,19 @@ dialog > select,
   section {
     padding: 20px 16px;
   }
-  .actions {
-    gap: 4px;
-  }
 }
 
-dialog:has(> .model-form)[open] {
+dialog:has(> :is(.model-form, .entry-form))[open] {
   display: flex;
   flex-direction: column;
   overflow: hidden;
   padding-block: 12px 0;
 }
-dialog:has(> .model-form) > header {
+dialog:has(> :is(.model-form, .entry-form)) > header {
   flex: none;
 }
-.model-form {
+.model-form,
+.entry-form {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -563,7 +561,8 @@ dialog:has(> .model-form) > header {
 .field-action input {
   min-height: 36px;
 }
-.model-form > footer {
+.model-form > footer,
+.entry-form > footer {
   flex: none;
   flex-wrap: wrap;
   margin: 0;
@@ -572,4 +571,79 @@ dialog:has(> .model-form) > header {
 }
 .model-form > footer > :first-child {
   margin-right: auto;
+}
+
+.dialog-stack,
+.entry-fields,
+.settings,
+.model-scroll .body > div:not(.model-display):not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
+.dialog-stack,
+.entry-fields {
+  padding-block: 14px 4px;
+}
+.entry-fields {
+  min-height: 0;
+  overflow-y: auto;
+  padding-inline: 4px;
+  margin-inline: -4px;
+  padding-bottom: 14px;
+}
+.dialog-stack > button {
+  justify-self: start;
+}
+.dialog-stack > footer {
+  margin: 0;
+  flex-wrap: wrap;
+}
+.dialog-stack > label:not(.check),
+.entry-fields > label:not(.check),
+.settings label:not(.check),
+.model-scroll .body > div > label:not(.check) {
+  margin: 0;
+}
+.settings > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.actions > :is(input, select) {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.array-actions {
+  margin-top: 10px;
+}
+.row-select {
+  min-width: 32px;
+  justify-content: center;
+}
+section > header,
+.subhead,
+.provider {
+  flex-wrap: wrap;
+}
+.team-worker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.team-worker input,
+.team-worker select {
+  grid-row: 1;
+  min-width: 0;
+}
+.team-worker > button:first-of-type {
+  grid-column: 1 / 3;
+  justify-self: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.team-worker > button:last-of-type {
+  grid-column: 3;
+  grid-row: 1;
 }

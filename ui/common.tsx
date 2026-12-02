@@ -15,8 +15,10 @@ export const useT = () => useContext(Locale);
 export function Dialog({
   title,
   children,
+  editor = false,
   close,
 }: {
+  editor?: boolean;
   title: string;
   children: ReactNode;
   close: () => void;
@@ -36,7 +38,7 @@ export function Dialog({
           <X size={17} />
         </button>
       </header>
-      {children}
+      {editor ? children : <div className="dialog-stack">{children}</div>}
     </dialog>
   );
 }
@@ -165,14 +167,16 @@ export function Field({
             </button>
           </div>
         ))}
-        <button type="button" onClick={() => set([...items, ""])}>
-          {t("Add", "Добавить")}
-        </button>
-        {value !== undefined && (
-          <button type="button" onClick={() => set(undefined)}>
-            {t("Inherit", "По умолчанию")}
+        <div className="actions array-actions">
+          <button type="button" onClick={() => set([...items, ""])}>
+            {t("Add", "Добавить")}
           </button>
-        )}
+          {value !== undefined && (
+            <button type="button" onClick={() => set(undefined)}>
+              {t("Inherit", "По умолчанию")}
+            </button>
+          )}
+        </div>
       </details>
     );
   }
@@ -273,8 +277,9 @@ export function EntryEditor({
     [error, setError] = useState("");
   const t = useT();
   return (
-    <Dialog title={title} close={close}>
+    <Dialog title={title} close={close} editor>
       <form
+        className="entry-form"
         onSubmit={(e) => {
           e.preventDefault();
           try {
@@ -286,27 +291,29 @@ export function EntryEditor({
           }
         }}
       >
-        <label>
-          ID
-          <input
-            autoFocus
-            required
-            pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
-            disabled={existing}
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-          />
-        </label>
-        {children?.(data, setData)}
-        <details open={!children}>
-          <summary>JSON</summary>
-          <JsonField
-            label={t("Configuration", "Конфигурация")}
-            value={data}
-            onChange={setData}
-          />
-        </details>
-        <ErrorBox error={error} />
+        <div className="entry-fields">
+          <label>
+            ID
+            <input
+              autoFocus
+              required
+              pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+              disabled={existing}
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+            />
+          </label>
+          {children?.(data, setData)}
+          <details open={!children}>
+            <summary>JSON</summary>
+            <JsonField
+              label={t("Configuration", "Конфигурация")}
+              value={data}
+              onChange={setData}
+            />
+          </details>
+          <ErrorBox error={error} />
+        </div>
         <footer>
           <button type="button" onClick={close}>
             {t("Cancel", "Отмена")}

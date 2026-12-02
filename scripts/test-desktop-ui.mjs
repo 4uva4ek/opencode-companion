@@ -103,6 +103,123 @@ try {
     );
     assert.ok(values.every((x) => x[1] === 1 && x[2]));
   }
+  async function checkLayout(root) {
+    const issues = await root.evaluate((el) => {
+      const issues = [];
+      if (el.scrollWidth > el.clientWidth + 1)
+        issues.push("horizontal overflow");
+      for (const group of el.querySelectorAll(
+        ".actions, footer, .row, .dialog-stack, .team-worker, .entry-fields",
+      )) {
+        const controls = Array.from(group.children).filter(
+          (child) =>
+            child.matches("button, input, select, label") &&
+            child.getClientRects().length,
+        );
+        for (const [i, control] of controls.entries()) {
+          const a = control.getBoundingClientRect();
+          for (const other of controls.slice(i + 1)) {
+            const b = other.getBoundingClientRect();
+            const gap = Math.max(
+              a.left - b.right,
+              b.left - a.right,
+              a.top - b.bottom,
+              b.top - a.bottom,
+            );
+            if (gap < 7.5)
+              issues.push(
+                control.textContent + " / " + other.textContent + ": " + gap,
+              );
+          }
+        }
+      }
+      return issues;
+    });
+    assert.deepEqual(issues, []);
+  }
+  async function toggleByLabel(input) {
+    const label = input.locator(".."),
+      original = await input.isChecked();
+    const box = await label.boundingBox();
+    assert.ok(box.width >= 32 && box.height >= 32);
+    await label.click();
+    assert.equal(await input.isChecked(), !original);
+    await input.focus();
+    await input.press("Space");
+    assert.equal(await input.isChecked(), original);
+  }
+  for (const viewport of [
+    { width: 700, height: 460 },
+    { width: 1080, height: 740 },
+  ]) {
+    await p.setViewportSize(viewport);
+    const section = p.locator("section"),
+      modal = p.locator("dialog[open]").last();
+    for (const name of [
+      "Провайдеры",
+      "Проекты",
+      "Агенты",
+      "MCP",
+      "Настройки",
+    ]) {
+      await nav.getByText(name, { exact: true }).click();
+      await checkLayout(section);
+      if (name === "Провайдеры") {
+        await toggleByLabel(p.getByRole("checkbox", { name: "Выбрать alpha" }));
+        await p.getByTitle("Редактировать провайдера").click();
+      } else if (name === "Проекты") {
+        for (const input of await section.getByRole("checkbox").all())
+          await toggleByLabel(input);
+        await section
+          .getByRole("button", { name: "Папка", exact: true })
+          .click();
+      } else if (name === "Агенты") {
+        await section
+          .getByRole("button", { name: "Агент", exact: true })
+          .click();
+        await checkLayout(modal);
+        await modal.getByRole("button", { name: "Отмена" }).click();
+        await section.getByRole("button", { name: "Собрать команду" }).click();
+        for (const input of await modal.getByRole("checkbox").all())
+          await toggleByLabel(input);
+        await checkLayout(modal);
+        await modal
+          .getByRole("button", { name: "Модель по умолчанию" })
+          .first()
+          .click();
+        await checkLayout(modal);
+        await modal.getByRole("button", { name: "Закрыть" }).click();
+      } else if (name === "MCP") {
+        await section.getByRole("button", { name: "Каталог" }).click();
+        await modal.locator("select").selectOption("glama");
+      } else {
+        const detail = section
+          .locator(".settings details")
+          .filter({
+            has: p.getByRole("button", {
+              name: "Добавить",
+              includeHidden: true,
+              exact: true,
+            }),
+          })
+          .first();
+        await detail.locator("summary").first().click();
+        await detail
+          .getByRole("button", { name: "Добавить", exact: true })
+          .first()
+          .click();
+        await checkLayout(section);
+        await detail
+          .getByRole("button", { name: "По умолчанию", exact: true })
+          .first()
+          .click();
+        continue;
+      }
+      await checkLayout(modal);
+      await p.keyboard.press("Escape");
+    }
+  }
+  await nav.getByText("Провайдеры").click();
   await p.setViewportSize({ width: 700, height: 650 });
   await p.getByRole("button", { name: "Проверить сервер" }).click();
   await p.getByRole("button", { name: "Настроить модель beta" }).waitFor();

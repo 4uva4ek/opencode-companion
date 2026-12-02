@@ -266,13 +266,14 @@ export function Agents({ data, update, notify }: PageProps) {
                 workers.map((x, j) => (j === i ? { ...x, [key]: v } : x)),
               );
             return (
-              <div className="worker" key={i}>
+              <div className="team-worker" key={i}>
                 <input
                   aria-label="ID"
                   value={w.name}
                   onChange={(e) => change("name", e.target.value)}
                 />
                 <select
+                  aria-label={t("Role", "Роль")}
                   value={w.role}
                   onChange={(e) => change("role", e.target.value)}
                 >
@@ -286,6 +287,7 @@ export function Agents({ data, update, notify }: PageProps) {
                 </select>
                 {picker(w.model, (v) => change("model", v))}
                 <button
+                  aria-label={t("Remove worker", "Удалить участника")}
                   onClick={() => setWorkers(workers.filter((_, j) => j !== i))}
                 >
                   <Trash2 size={14} />

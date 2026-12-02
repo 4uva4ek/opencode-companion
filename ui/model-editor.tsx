@@ -106,7 +106,7 @@ export function ModelEditor({
     }
   }
   return (
-    <Dialog title={id} close={close}>
+    <Dialog title={id} close={close} editor>
       <form
         className="model-form"
         onSubmit={(e) => {
