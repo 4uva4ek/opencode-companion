@@ -1,0 +1,169 @@
+import { confirmAction, askText } from "./question";
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { FolderOpen, RefreshCw, FolderGit2 } from "lucide-react";
+import { load, save, decode, type Document, type Obj } from "./store";
+import { Empty, Add, useT } from "./common";
+export function Workspaces({ notify }: { notify: (e: string) => void }) {
+  const t = useT(),
+    [rows, setRows] = useState<Obj[]>([]),
+    [doc, setDoc] = useState<Document>(),
+    [hidden, showHidden] = useState(false),
+    [archive, showArchive] = useState(false),
+    [busy, setBusy] = useState(true);
+  async function refresh() {
+    setBusy(true);
+    try {
+      const [r, d] = await Promise.all([
+        invoke<Obj[]>("workspaces"),
+        load("excluded"),
+      ]);
+      setRows(r);
+      setDoc(d);
+    } catch (e) {
+      notify(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    void refresh();
+  }, []);
+  const excluded: string[] = doc ? (decode(doc).excluded ?? []) : [];
+  const norm = (s: string) => {
+    const p = s.replaceAll("\\", "/").replace(/\/+$/, "");
+    return navigator.userAgent.includes("Windows") ? p.toLowerCase() : p;
+  };
+  async function exclude(path: string) {
+    if (!doc) return;
+    const k = norm(path);
+    try {
+      setDoc(
+        await save("excluded", doc, {
+          ...decode(doc),
+          excluded: excluded.includes(k)
+            ? excluded.filter((x) => x !== k)
+            : [...excluded, k],
+        }),
+      );
+    } catch (e) {
+      notify(String(e));
+    }
+  }
+  async function change(action: string, r: Obj, force = false) {
+    if (
+      !["add", "open"].includes(action) &&
+      !force &&
+      !(await confirmAction(action + " · " + r.path + "?"))
+    )
+      return;
+    try {
+      await invoke("change_workspace", {
+        action,
+        id: r.id ?? "",
+        path: r.path,
+        force,
+      });
+      await refresh();
+    } catch (e) {
+      if (
+        !force &&
+        action === "remove" &&
+        String(e).includes("forceRequired") &&
+        (await confirmAction(
+          t("Discard uncommitted changes?", "Удалить несохранённые изменения?"),
+        ))
+      )
+        return void change(action, r, true);
+      notify(String(e));
+    }
+  }
+  const visible = rows.filter(
+    (r) =>
+      (archive || !r.archived) && (hidden || !excluded.includes(norm(r.path))),
+  );
+  return (
+    <>
+      <div className="subhead">
+        <span>
+          {rows.length} {t("folders", "папок")}
+        </span>
+        <div className="actions">
+          <button disabled={busy} onClick={refresh}>
+            <RefreshCw size={14} />
+          </button>
+          <Add
+            onClick={async () => {
+              const path = await askText(
+                t("Absolute folder path", "Полный путь к папке"),
+              );
+              if (path) void change("add", { path });
+            }}
+          >
+            {t("Folder", "Папка")}
+          </Add>
+        </div>
+      </div>
+      <div className="actions">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={hidden}
+            onChange={(e) => showHidden(e.target.checked)}
+          />
+          {t("Show excluded", "Исключённые")}
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={archive}
+            onChange={(e) => showArchive(e.target.checked)}
+          />
+          {t("Show archived", "Архив")}
+        </label>
+      </div>
+      {visible.map((r) => (
+        <div className="row" key={r.path}>
+          {r.tree ? <FolderGit2 size={17} /> : <FolderOpen size={17} />}
+          <div className="grow">
+            <b>{r.path.split(/[\\/]/).at(-1)}</b>
+            <code>{r.path}</code>
+            <small>
+              {r.sessions} {t("sessions", "сессий")} ·{" "}
+              {r.exists
+                ? t("On disk", "На диске")
+                : t("Missing folder", "Папка отсутствует")}
+              {r.active ? " · " + new Date(r.active).toLocaleDateString() : ""}
+            </small>
+          </div>
+          <button disabled={!r.exists} onClick={() => change("open", r)}>
+            {t("Open", "Открыть")}
+          </button>
+          <button onClick={() => exclude(r.path)}>
+            {excluded.includes(norm(r.path))
+              ? t("Include", "Вернуть")
+              : t("Exclude", "Исключить")}
+          </button>
+          <button
+            onClick={() =>
+              change(r.tree ? "remove" : r.archived ? "restore" : "archive", r)
+            }
+          >
+            {r.tree
+              ? t("Remove", "Удалить")
+              : r.archived
+                ? t("Restore", "Восстановить")
+                : t("Archive", "В архив")}
+          </button>
+        </div>
+      ))}
+      {!visible.length && (
+        <Empty icon={<FolderOpen size={30} />}>
+          {busy
+            ? t("Loading workspaces…", "Загрузка…")
+            : t("No workspaces to show", "Нет рабочих пространств")}
+        </Empty>
+      )}
+    </>
+  );
+}

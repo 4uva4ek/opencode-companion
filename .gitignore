@@ -7,3 +7,8 @@ build/
 dist/
 *.spec
 assets/icon.png
+
+node_modules/
+/src-tauri/target/
+/src-tauri/gen/
+/ui/validation.js
