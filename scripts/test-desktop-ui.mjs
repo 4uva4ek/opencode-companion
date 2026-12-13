@@ -17,7 +17,7 @@ try {
   p.setDefaultTimeout(5000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(String(e)));
-  await p.addInitScript(() => {
+  await p.addInitScript((installedVersion) => {
     localStorage.setItem("language", "ru");
     let config = {
         providers: {
@@ -85,13 +85,13 @@ try {
           case "model_catalog":
             return {};
           case "release":
-            return { tag: "v1.0.0", available: false };
+            return { tag: "v" + installedVersion, available: false };
           default:
             throw Error(cmd);
         }
       },
     };
-  });
+  }, version);
   await p.goto(server.resolvedUrls.local[0]);
   const nav = p.locator("nav");
   for (const width of [700, 820, 1080]) {

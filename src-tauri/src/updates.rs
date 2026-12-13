@@ -197,11 +197,14 @@ mod tests {
     }
     #[test]
     fn only_a_new_stable_version_can_be_installed() {
+        let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+        let next = format!("v{}.{}.{}", current.major, current.minor, current.patch + 1);
+        let prerelease = format!("{next}-beta.1");
         for (tag, available) in [
             ("v0.8.1", false),
-            ("v1.0.0", false),
-            ("v1.1.0-beta.1", false),
-            ("v1.0.1", true),
+            (env!("CARGO_PKG_VERSION"), false),
+            (prerelease.as_str(), false),
+            (next.as_str(), true),
         ] {
             let release = json!({"tag_name":tag,"assets":[]});
             let (info, asset) = asset(&release).unwrap();
