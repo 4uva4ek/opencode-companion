@@ -46,6 +46,12 @@ try {
             return args.kind === "config"
               ? { ...doc }
               : { path: "/fixture/" + args.kind, text: "{}" };
+          case "backups":
+            return [
+              { name: "opencode.jsonc.bak-model-sync-123", modified: 123 },
+            ];
+          case "backup":
+            return { path: args.name, text: '// keep\n{"shell":"restored"}' };
           case "save_document":
             if (doc.text !== args.original) throw Error("Conflict");
             doc.text = args.text;
@@ -302,6 +308,8 @@ try {
     9,
   );
   await nav.getByText("Настройки").click();
+  assert.equal(await p.locator(".settings > div").count(), 6);
+  assert.equal(await p.getByText("Сбросить конфигурацию").isVisible(), false);
   await p.getByRole("searchbox").fill("shell");
   await p.getByLabel("Командная оболочка", { exact: true }).fill("fish");
   await nav.getByText("MCP").click();
@@ -320,6 +328,10 @@ try {
   await p.getByRole("button", { name: "Сохранить", exact: true }).click();
   await p.waitForFunction(() => window.saved.shell === "fish");
   await nav.getByText("Проекты").click();
+  assert.equal(
+    await p.getByRole("button", { name: "Сохранить", exact: true }).count(),
+    0,
+  );
   await p.getByRole("button", { name: "В архив" }).waitFor();
   assert.ok(await p.getByRole("button", { name: "В архив" }).isDisabled());
   await nav.getByText("Агенты").click();
@@ -327,6 +339,24 @@ try {
   await p.getByRole("button", { name: "Применить" }).click();
   await p.getByRole("button", { name: "Сохранить", exact: true }).click();
   await p.waitForFunction(() => window.saved.agents.planner);
+  assert.deepEqual(
+    await p.evaluate(() => window.saved.agents.planner.permissions),
+    [
+      { action: "edit", resource: "*", effect: "deny" },
+      { action: "shell", resource: "*", effect: "deny" },
+      { action: "subagent", resource: "*", effect: "deny" },
+      { action: "subagent", resource: "coder", effect: "allow" },
+    ],
+  );
+  await p.getByRole("button", { name: "Собрать команду" }).click();
+  await p.getByRole("button", { name: "Применить" }).click();
+  await p.getByRole("button", { name: "OK", exact: true }).click();
+  await p.locator("dialog[open]").waitFor({ state: "hidden" });
+  await nav.getByText("Настройки").click();
+  await p.getByText("Резервные копии и сброс").click();
+  await p.getByRole("button", { name: "Восстановить", exact: true }).click();
+  await p.getByRole("button", { name: "OK", exact: true }).click();
+  await p.waitForFunction(() => window.saved.shell === "restored");
   const updatesButton = p.getByTitle("Проверить обновления");
   assert.equal(await updatesButton.innerText(), "v" + version);
   await updatesButton.click();

@@ -1,27 +1,27 @@
 #!/usr/bin/env sh
-# Installs the PyInstaller build for the current user and adds it to the application menu.
-#   uv run python scripts/build.py && sh scripts/install-linux.sh
+# Install a Tauri AppImage for the current user and add it to the application menu.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-build="$root/dist/OpenCode Companion"
+if [ "$#" -eq 0 ]; then
+  set -- "$root"/src-tauri/target/release/bundle/appimage/*.AppImage
+fi
+[ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Pass one AppImage or run npm run package -- --bundles appimage" >&2; exit 1; }
 target="${XDG_DATA_HOME:-$HOME/.local/share}/opencode-companion"
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/512x512/apps"
+icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
 
-[ -x "$build/OpenCode Companion" ] || { echo "Build first: uv run python scripts/build.py" >&2; exit 1; }
-
-rm -rf "$target"
 mkdir -p "$target" "$apps" "$icons"
-cp -r "$build/." "$target/"
-cp "$root/assets/icon.png" "$icons/opencode-companion.png"
+install -m 755 "$1" "$target/Companion.AppImage.new"
+mv -f "$target/Companion.AppImage.new" "$target/Companion.AppImage"
+cp "$root/src-tauri/icons/icon.png" "$icons/opencode-companion.png"
 
 cat > "$apps/opencode-companion.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=OpenCode Companion
 Comment=Manage OpenCode models, agents, MCP servers and settings
-Exec="$target/OpenCode Companion"
+Exec="$target/Companion.AppImage"
 Icon=opencode-companion
 Terminal=false
 Categories=Development;Utility;

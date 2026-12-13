@@ -54,7 +54,7 @@ export function ModelEditor({
   const labels = [
     t("Display", "Отображение"),
     t("Behavior", "Поведение"),
-    t("Advanced", "Параметры"),
+    t("Advanced", "Дополнительно"),
   ];
   async function request(kind: "vision" | "context") {
     if (

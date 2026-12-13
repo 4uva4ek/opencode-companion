@@ -4,12 +4,12 @@
     "Планирует работу и раздаёт её сабагентам команды"
   ],
   "team.plannerPrompt": [
-    "You are the planner and coordinator of a team. You do not edit files or run commands yourself. Break the user's task into small steps and give each step to a subagent with the task tool:\n{workers}\n\nGive every subagent a self-contained instruction: the goal, the files involved and what done looks like. Check each result and send it back with specific remarks when it falls short. When everything is done, tell the user what changed.",
-    "Ты планировщик и координатор команды. Сам ты не правишь файлы и не запускаешь команды. Разбей задачу пользователя на небольшие шаги и отдай каждый шаг сабагенту через инструмент task:\n{workers}\n\nДавай каждому сабагенту самодостаточное задание: цель, нужные файлы и признак готовности. Проверяй каждый результат и возвращай на доработку с конкретными замечаниями, если он не дотягивает. Когда всё готово, расскажи пользователю, что изменилось."
+    "You are the planner and coordinator of a team. You do not edit files or run commands yourself. Break the user's task into small steps and give each step to a subagent with the subagent tool:\n{workers}\n\nGive every subagent a self-contained instruction: the goal, the files involved and what done looks like. Check each result and send it back with specific remarks when it falls short. When everything is done, tell the user what changed.",
+    "Ты планировщик и координатор команды. Сам ты не правишь файлы и не запускаешь команды. Разбей задачу пользователя на небольшие шаги и отдай каждый шаг сабагенту через инструмент subagent:\n{workers}\n\nДавай каждому сабагенту самодостаточное задание: цель, нужные файлы и признак готовности. Проверяй каждый результат и возвращай на доработку с конкретными замечаниями, если он не дотягивает. Когда всё готово, расскажи пользователю, что изменилось."
   ],
   "team.plannerPromptHands": [
-    "You are the lead of a team. Plan the user's task first, then give self-contained steps to subagents with the task tool:\n{workers}\n\nDo small or delicate steps yourself. Check each result and send it back with specific remarks when it falls short. When everything is done, tell the user what changed.",
-    "Ты руководитель команды. Сначала спланируй задачу пользователя, потом отдавай самодостаточные шаги сабагентам через инструмент task:\n{workers}\n\nМелкие и тонкие шаги делай сам. Проверяй каждый результат и возвращай на доработку с конкретными замечаниями, если он не дотягивает. Когда всё готово, расскажи пользователю, что изменилось."
+    "You are the lead of a team. Plan the user's task first, then give self-contained steps to subagents with the subagent tool:\n{workers}\n\nDo small or delicate steps yourself. Check each result and send it back with specific remarks when it falls short. When everything is done, tell the user what changed.",
+    "Ты руководитель команды. Сначала спланируй задачу пользователя, потом отдавай самодостаточные шаги сабагентам через инструмент subagent:\n{workers}\n\nМелкие и тонкие шаги делай сам. Проверяй каждый результат и возвращай на доработку с конкретными замечаниями, если он не дотягивает. Когда всё готово, расскажи пользователю, что изменилось."
   ],
   "role.coder": [
     "Coder",

@@ -196,45 +196,82 @@ export function Templates({
           </button>
         )}
       </div>
-      {fields.map((k) => {
-        const label = t(...labels[k]),
-          value = entry.settings?.[k];
-        if (k === "stopSequences" || k === "reasoningEffort")
-          return (
-            <Field
-              key={k}
-              name={label}
-              spec={
-                k === "stopSequences"
-                  ? { type: "array", items: { type: "string" } }
-                  : {
-                      type: "string",
-                      enum: ["minimal", "low", "medium", "high"],
+      {(["basic", "advanced"] as const).map((group) => {
+        const main = ["temperature", "maxOutputTokens", "reasoningEffort"];
+        const controls = fields
+          .filter((k) => main.includes(k) === (group === "basic"))
+          .map((k) => {
+            const label = t(...labels[k]),
+              value = entry.settings?.[k];
+            if (k === "stopSequences" || k === "reasoningEffort")
+              return (
+                <Field
+                  key={k}
+                  name={label}
+                  spec={
+                    k === "stopSequences"
+                      ? { type: "array", items: { type: "string" } }
+                      : {
+                          type: "string",
+                          enum: ["minimal", "low", "medium", "high"],
+                        }
+                  }
+                  value={value}
+                  set={(v) => change(k, v)}
+                />
+              );
+            const [min, max, step] = bounds[k];
+            return (
+              <div className="generation-control" key={k}>
+                <label>
+                  {label}
+                  <input
+                    type="number"
+                    min={min}
+                    max={max}
+                    step={step === 1 ? 1 : "any"}
+                    placeholder={t("Inherited", "От провайдера")}
+                    value={value ?? ""}
+                    onChange={(e) =>
+                      change(
+                        k,
+                        e.target.value === ""
+                          ? undefined
+                          : Number(e.target.value),
+                      )
                     }
-              }
-              value={value}
-              set={(v) => change(k, v)}
-            />
-          );
-        const [min, max, step] = bounds[k];
-        return (
-          <label key={k}>
-            {label}
-            <input
-              type="number"
-              min={min}
-              max={max}
-              step={step === 1 ? 1 : "any"}
-              placeholder={t("Inherited", "От провайдера")}
-              value={value ?? ""}
-              onChange={(e) =>
-                change(
-                  k,
-                  e.target.value === "" ? undefined : Number(e.target.value),
-                )
-              }
-            />
-          </label>
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={value == null}
+                  onClick={() => change(k, undefined)}
+                >
+                  {t("Inherit", "От провайдера")}
+                </button>
+                {step < 1 && (
+                  <input
+                    type="range"
+                    aria-label={label + t(" slider", " — ползунок")}
+                    min={min}
+                    max={max}
+                    step={step}
+                    value={value ?? min}
+                    onChange={(e) => change(k, Number(e.target.value))}
+                  />
+                )}
+              </div>
+            );
+          });
+        return group === "basic" ? (
+          <div key={group}>{controls}</div>
+        ) : (
+          <details key={group}>
+            <summary>
+              {t("Advanced sampling", "Дополнительные параметры генерации")}
+            </summary>
+            {controls}
+          </details>
         );
       })}
       <ErrorBox error={error} />

@@ -13,7 +13,7 @@ import {
   Field,
   ErrorBox,
 } from "./common";
-import { cloneEdit, defs, sections, type Obj } from "./store";
+import { cloneEdit, defs, teamMember, type Obj } from "./store";
 import type { PageProps } from "./app";
 import { Catalog } from "./mcp-catalog";
 const rule = (action: string, effect: string, resource = "*") => ({
@@ -21,7 +21,86 @@ const rule = (action: string, effect: string, resource = "*") => ({
   resource,
   effect,
 });
-export function Agents({ data, update, notify }: PageProps) {
+function Permissions({
+  rules,
+  set,
+}: {
+  rules: Obj[];
+  set: (rules: Obj[]) => void;
+}) {
+  const t = useT();
+  return (
+    <details>
+      <summary>
+        {t("Permissions", "Права доступа")} ({rules.length})
+      </summary>
+      <p className="muted">
+        {t(
+          "Last matching rule wins. Use * for all resources.",
+          "Действует последнее подходящее правило. * означает все ресурсы.",
+        )}
+      </p>
+      <datalist id="actions">
+        {[
+          "edit",
+          "shell",
+          "subagent",
+          "read",
+          "webfetch",
+          "websearch",
+          "skill",
+          "*",
+        ].map((a) => (
+          <option key={a} value={a} />
+        ))}
+      </datalist>
+      {rules.map((r, i) => {
+        const change = (k: string, v: string) =>
+          set(rules.map((item, j) => (i === j ? { ...item, [k]: v } : item)));
+        return (
+          <div className="permission-row" key={i}>
+            <input
+              required
+              list="actions"
+              aria-label={t("Action", "Действие")}
+              value={r.action}
+              onChange={(e) => change("action", e.target.value)}
+            />
+            <input
+              required
+              aria-label={t("Resource", "Ресурс")}
+              value={r.resource}
+              onChange={(e) => change("resource", e.target.value)}
+            />
+            <select
+              aria-label={t("Effect", "Решение")}
+              value={r.effect}
+              onChange={(e) => change("effect", e.target.value)}
+            >
+              <option value="ask">{t("Ask", "Спросить")}</option>
+              <option value="allow">{t("Allow", "Разрешить")}</option>
+              <option value="deny">{t("Deny", "Запретить")}</option>
+            </select>
+            <button
+              type="button"
+              title={t("Remove rule", "Удалить правило")}
+              onClick={() => set(rules.filter((_, j) => i !== j))}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() => set([...rules, rule("edit", "ask")])}
+      >
+        {t("Add rule", "Добавить правило")}
+      </button>
+    </details>
+  );
+}
+export function Agents({ data, update }: PageProps) {
   const t = useT(),
     agents: Record<string, Obj> = data.agents ?? {},
     [edit, setEdit] = useState<string | null>(null),
@@ -57,7 +136,7 @@ export function Agents({ data, update, notify }: PageProps) {
     const [en, ru] = (teamCopy as Record<string, string[]>)[key] ?? [key, key];
     return t(en, ru);
   };
-  function build() {
+  async function build() {
     try {
       const names = [planner, ...workers.map((x) => x.name)];
       if (
@@ -66,49 +145,66 @@ export function Agents({ data, update, notify }: PageProps) {
         new Set(names).size !== names.length
       )
         throw Error(t("Use unique agent IDs", "Укажите уникальные ID агентов"));
-      if (names.some((n) => Object.hasOwn(agents, n)))
-        throw Error(
-          t("An agent with that ID exists", "Агент с таким ID уже существует"),
-        );
-      let result = cloneEdit(data, ["agents", planner], {
-        mode: "primary",
-        ...(model ? { model } : {}),
-        description: teamText("team.plannerDescription"),
-        system: teamText(
-          delegate ? "team.plannerPrompt" : "team.plannerPromptHands",
-        ).replace(
-          "{workers}",
-          workers
-            .map(
-              (w) =>
-                "- " +
-                w.name +
-                ": " +
-                teamText("role." + w.role + ".description"),
-            )
-            .join("\n"),
-        ),
-        permissions: [
-          ...(delegate ? [rule("edit", "deny"), rule("bash", "deny")] : []),
-          rule("task", "deny"),
-          ...workers.map((w) => rule("task", "allow", w.name)),
-        ],
-      });
-      for (const w of workers) {
-        result = cloneEdit(result, ["agents", w.name], {
-          mode: "subagent",
-          description: teamText("role." + w.role + ".description"),
-          system: teamText("role." + w.role + ".prompt"),
-          ...(w.model ? { model: w.model } : {}),
+      const existing = names.filter((n) => Object.hasOwn(agents, n));
+      if (
+        existing.length &&
+        !(await confirmAction(
+          t(
+            "Replace roles, instructions and team permissions for these agents? Blank models keep their previous values.",
+            "Заменить роли, инструкции и права команды у этих агентов? Пустой выбор модели сохранит прежнее значение.",
+          ) +
+            "\n" +
+            existing.join(", "),
+        ))
+      )
+        return;
+      let result = cloneEdit(
+        data,
+        ["agents", planner],
+        teamMember(agents[planner], {
+          mode: "primary",
+          ...(model ? { model } : {}),
+          description: teamText("team.plannerDescription"),
+          system: teamText(
+            delegate ? "team.plannerPrompt" : "team.plannerPromptHands",
+          ).replace(
+            "{workers}",
+            workers
+              .map(
+                (w) =>
+                  "- " +
+                  w.name +
+                  ": " +
+                  teamText("role." + w.role + ".description"),
+              )
+              .join("\n"),
+          ),
           permissions: [
-            ...(["tester", "reviewer", "researcher"].includes(w.role)
-              ? [rule("edit", "deny")]
-              : []),
-            ...(["reviewer", "researcher"].includes(w.role)
-              ? [rule("bash", "deny")]
-              : []),
+            ...(delegate ? [rule("edit", "deny"), rule("shell", "deny")] : []),
+            rule("subagent", "deny"),
+            ...workers.map((w) => rule("subagent", "allow", w.name)),
           ],
-        });
+        }),
+      );
+      for (const w of workers) {
+        result = cloneEdit(
+          result,
+          ["agents", w.name],
+          teamMember(agents[w.name], {
+            mode: "subagent",
+            description: teamText("role." + w.role + ".description"),
+            system: teamText("role." + w.role + ".prompt"),
+            ...(w.model ? { model: w.model } : {}),
+            permissions: [
+              ...(["tester", "reviewer", "researcher"].includes(w.role)
+                ? [rule("edit", "deny")]
+                : []),
+              ...(["reviewer", "researcher"].includes(w.role)
+                ? [rule("shell", "deny")]
+                : []),
+            ],
+          }),
+        );
       }
       if (defaultAgent) result.default_agent = planner;
       update(result);
@@ -126,10 +222,13 @@ export function Agents({ data, update, notify }: PageProps) {
       return;
     const next = cloneEdit(data, ["agents", k], undefined);
     if (next.default_agent === k) delete next.default_agent;
-    for (const a of Object.values(next.agents) as Obj[]) {
+    for (const command of Object.values(next.commands ?? {}) as Obj[])
+      if (command.agent === k) delete command.agent;
+    for (const a of [next, ...Object.values(next.agents)] as Obj[]) {
       if (Array.isArray(a.permissions))
         a.permissions = a.permissions.filter(
-          (r: Obj) => r.action !== "task" || r.resource !== k,
+          (r: Obj) =>
+            !["task", "subagent"].includes(r.action) || r.resource !== k,
         );
     }
     update(next);
@@ -201,9 +300,14 @@ export function Agents({ data, update, notify }: PageProps) {
             if (edit && edit !== k) {
               delete next.agents[edit];
               if (next.default_agent === edit) next.default_agent = k;
-              for (const a of Object.values(next.agents) as Obj[])
+              for (const command of Object.values(next.commands ?? {}) as Obj[])
+                if (command.agent === edit) command.agent = k;
+              for (const a of [next, ...Object.values(next.agents)] as Obj[])
                 for (const r of a.permissions ?? [])
-                  if (r.action === "task" && r.resource === edit)
+                  if (
+                    ["task", "subagent"].includes(r.action) &&
+                    r.resource === edit
+                  )
                     r.resource = k;
             }
             update(next);
@@ -219,17 +323,62 @@ export function Agents({ data, update, notify }: PageProps) {
                   )}
                 </label>
               )}
-              {Object.entries(defs["Config.AgentEncoded"].properties)
-                .filter(([k]) => k !== "model" || typeof v.model === "object")
-                .map(([k, s]) => (
-                  <Field
-                    key={k}
-                    name={k}
-                    spec={s as Obj}
-                    value={v[k]}
-                    set={(value) => set(cloneEdit(v, [k], value))}
-                  />
-                ))}
+              <Field
+                name="mode"
+                spec={defs["Config.AgentEncoded"].properties.mode}
+                value={v.mode}
+                set={(value) => set(cloneEdit(v, ["mode"], value))}
+              />
+              <Field
+                name="description"
+                spec={{ type: "string" }}
+                value={v.description}
+                set={(value) => set(cloneEdit(v, ["description"], value))}
+              />
+              <label>
+                {t("Instructions", "Инструкции")}
+                <textarea
+                  value={v.system ?? ""}
+                  onChange={(e) =>
+                    set(cloneEdit(v, ["system"], e.target.value || undefined))
+                  }
+                />
+              </label>
+              <Permissions
+                rules={v.permissions ?? []}
+                set={(rules) =>
+                  set(
+                    cloneEdit(
+                      v,
+                      ["permissions"],
+                      rules.length ? rules : undefined,
+                    ),
+                  )
+                }
+              />
+              <details>
+                <summary>{t("Advanced", "Дополнительно")}</summary>
+                {Object.entries(defs["Config.AgentEncoded"].properties)
+                  .filter(
+                    ([k]) =>
+                      ![
+                        "system",
+                        "description",
+                        "mode",
+                        "permissions",
+                      ].includes(k) &&
+                      (k !== "model" || typeof v.model === "object"),
+                  )
+                  .map(([k, s]) => (
+                    <Field
+                      key={k}
+                      name={k}
+                      spec={s as Obj}
+                      value={v[k]}
+                      set={(value) => set(cloneEdit(v, [k], value))}
+                    />
+                  ))}
+              </details>
             </>
           )}
         </EntryEditor>
@@ -388,12 +537,6 @@ export function Mcp({ data, update }: PageProps) {
           {t("No MCP servers configured", "Серверы MCP ещё не настроены")}
         </Empty>
       )}
-      <Field
-        name={t("Timeouts", "Таймауты")}
-        spec={sections.mcp.properties.timeout}
-        value={data.mcp?.timeout}
-        set={(v) => update(cloneEdit(data, ["mcp", "timeout"], v))}
-      />
       {catalog && (
         <Catalog
           close={() => openCatalog(false)}
@@ -434,23 +577,45 @@ export function Mcp({ data, update }: PageProps) {
                   <option>remote</option>
                 </select>
               </label>
-              {Object.entries(
-                defs[
-                  v.type === "local"
-                    ? "Mcp.LocalConfigEncoded"
-                    : "Mcp.RemoteConfigEncoded"
-                ].properties,
-              )
-                .filter(([k]) => k !== "type")
-                .map(([k, s]) => (
-                  <Field
-                    key={k}
-                    name={k}
-                    spec={s as Obj}
-                    value={v[k]}
-                    set={(value) => set(cloneEdit(v, [k], value))}
-                  />
-                ))}
+              {["connection", "advanced"].map((group) => {
+                const fields = Object.entries(
+                  defs[
+                    v.type === "local"
+                      ? "Mcp.LocalConfigEncoded"
+                      : "Mcp.RemoteConfigEncoded"
+                  ].properties,
+                )
+                  .filter(
+                    ([k]) =>
+                      k !== "type" &&
+                      [
+                        "command",
+                        "url",
+                        "disabled",
+                        "environment",
+                        "headers",
+                        "oauth",
+                      ].includes(k) ===
+                        (group === "connection"),
+                  )
+                  .map(([k, s]) => (
+                    <Field
+                      key={k}
+                      name={k}
+                      spec={s as Obj}
+                      value={v[k]}
+                      set={(value) => set(cloneEdit(v, [k], value))}
+                    />
+                  ));
+                return group === "connection" ? (
+                  <div key={group}>{fields}</div>
+                ) : (
+                  <details key={group}>
+                    <summary>{t("Advanced", "Дополнительно")}</summary>
+                    {fields}
+                  </details>
+                );
+              })}
             </>
           )}
         </EntryEditor>

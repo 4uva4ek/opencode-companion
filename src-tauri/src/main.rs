@@ -107,6 +107,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             config::document,
+            config::backups,
+            config::backup,
             config::previous_language,
             config::save_document,
             models::discover,

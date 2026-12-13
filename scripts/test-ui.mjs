@@ -9,7 +9,7 @@ const code = await build({
   platform: "browser",
   mainFields: ["module", "main"],
 });
-const { merge, decode, cloneEdit } = await import(
+const { merge, decode, cloneEdit, changeProvider, teamMember } = await import(
   "data:text/javascript;base64," +
     Buffer.from(code.outputFiles[0].text).toString("base64")
 );
@@ -40,4 +40,62 @@ test("invalid input and schema failures do not produce output", () => {
 test("a provider ID can be an ordinary JavaScript property name", () => {
   const draft = cloneEdit({}, ["providers", "constructor"], { name: "Local" });
   assert.deepEqual(decode(doc(merge({}, draft, doc(null), true))), draft);
+});
+test("renaming a provider preserves variants and updates only exact references", () => {
+  const base = {
+    providers: { local: { models: { "org/model": {} } } },
+    model: "local/org/model",
+    agents: {
+      a: {
+        model: { providerID: "local", model: "org/model", variant: "high" },
+      },
+      b: { model: "local2/test" },
+    },
+    commands: {
+      review: { template: "local/org/model", model: "local/org/model#high" },
+    },
+  };
+  const next = changeProvider(base, "local", "office", base.providers.local);
+  const result = decode(
+    doc(merge(base, next, doc(JSON.stringify(base)), true)),
+  );
+  assert.equal(result.model, "office/org/model");
+  assert.deepEqual(result.agents.a.model, {
+    providerID: "office",
+    model: "org/model",
+    variant: "high",
+  });
+  assert.equal(result.agents.b.model, "local2/test");
+  assert.deepEqual(result.commands.review, {
+    template: "local/org/model",
+    model: "office/org/model#high",
+  });
+  assert.equal(base.model, "local/org/model");
+  const removed = changeProvider(result, "office", undefined, undefined, [
+    "org/model",
+  ]);
+  assert.equal(removed.commands.review.model, undefined);
+  assert.equal(removed.agents.a.model, undefined);
+  assert.equal(removed.model, undefined);
+  assert.deepEqual(removed.providers.office.models, {});
+});
+test("rebuilding a planner preserves custom options and places role restrictions last", () => {
+  const custom = { action: "shell", resource: "git *", effect: "ask" };
+  const old = {
+    steps: 5,
+    model: "local/code",
+    permissions: [custom, { action: "task", resource: "old", effect: "allow" }],
+  };
+  const generated = {
+    mode: "primary",
+    permissions: [
+      { action: "shell", resource: "*", effect: "deny" },
+      { action: "subagent", resource: "*", effect: "deny" },
+    ],
+  };
+  const updated = teamMember(old, generated);
+  assert.deepEqual(updated.permissions, [custom, ...generated.permissions]);
+  assert.equal(updated.steps, 5);
+  assert.equal(updated.model, "local/code");
+  assert.deepEqual(teamMember(updated, generated), updated);
 });

@@ -18,6 +18,15 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
         invoke<Obj[]>("workspaces"),
         load("excluded"),
       ]);
+      const excluded = decode(d).excluded;
+      if (
+        excluded !== undefined &&
+        (!Array.isArray(excluded) ||
+          excluded.some((x) => typeof x !== "string"))
+      )
+        throw Error(
+          t("Invalid exclusions file", "Неверный формат файла исключений"),
+        );
       setRows(r);
       setDoc(d);
     } catch (e) {

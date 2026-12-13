@@ -616,6 +616,49 @@ dialog:has(> :is(.model-form, .entry-form)) > header {
 .array-actions {
   margin-top: 10px;
 }
+.draft-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #bd8418;
+  flex: none;
+  margin-left: auto;
+}
+.permission-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.permission-row > * {
+  min-width: 0;
+}
+.recovery {
+  margin-top: 24px;
+}
+.copies {
+  max-height: 240px;
+  overflow-y: auto;
+}
+.danger {
+  color: #d84d3c;
+  margin-top: 12px;
+}
+.generation-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin-block: 8px;
+}
+.generation-control label {
+  margin: 0;
+}
+.generation-control input[type="range"] {
+  grid-column: 1 / -1;
+  padding: 0;
+  height: 16px;
+}
 .row-select {
   min-width: 32px;
   justify-content: center;

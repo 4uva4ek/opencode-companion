@@ -34,7 +34,7 @@ export function Dialog({
     <dialog ref={ref} onCancel={close}>
       <header>
         <h2>{title}</h2>
-        <button aria-label={t("Close", "Закрыть")} onClick={close}>
+        <button type="button" aria-label={t("Close", "Закрыть")} onClick={close}>
           <X size={17} />
         </button>
       </header>

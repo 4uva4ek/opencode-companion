@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Add, Dialog, EntryEditor, Empty, useT } from "./common";
-import { cloneEdit, object, type Obj } from "./store";
+import { changeProvider, cloneEdit, object, type Obj } from "./store";
 import type { PageProps } from "./app";
 import { ModelEditor } from "./model-editor";
 type Remote = { id: string; entry: Obj };
@@ -136,14 +136,7 @@ export function Providers({ data, update, notify }: PageProps) {
       ))
     )
       return;
-    const next = cloneEdit(data, ["providers", id], undefined);
-    for (const obj of [next, ...(Object.values(next.agents ?? {}) as Obj[])])
-      if (
-        (typeof obj.model === "string" && obj.model.startsWith(id + "/")) ||
-        obj.model?.providerID === id
-      )
-        delete obj.model;
-    update(next);
+    update(changeProvider(data, id));
   }
   const buttons = (
     <div className="actions">
@@ -226,15 +219,21 @@ export function Providers({ data, update, notify }: PageProps) {
                     if (
                       !(await confirmAction(
                         t(
-                          "Remove selected models from configuration?",
-                          "Удалить выбранные модели из конфигурации?",
+                          "Remove selected models and their references from defaults, agents and commands?",
+                          "Удалить выбранные модели и ссылки на них из настроек, агентов и команд?",
                         ),
                       ))
                     )
                       return;
-                    const next = { ...models };
-                    for (const k of chosen) delete next[k];
-                    patch(["models"], next);
+                    update(
+                      changeProvider(
+                        data,
+                        id,
+                        undefined,
+                        undefined,
+                        chosen.filter((k) => Object.hasOwn(models, k)),
+                      ),
+                    );
                     choose([]);
                   }}
                 >
@@ -318,7 +317,6 @@ export function Providers({ data, update, notify }: PageProps) {
         <EntryEditor
           title={t("Provider", "Провайдер")}
           name={edit}
-          existing={!!edit}
           entry={
             providers[edit] ?? {
               package: "aisdk:@ai-sdk/openai-compatible",
@@ -329,9 +327,13 @@ export function Providers({ data, update, notify }: PageProps) {
           }
           close={() => setEdit(null)}
           submit={(k, v) => {
-            if (!edit && Object.hasOwn(providers, k))
+            if (k !== edit && Object.hasOwn(providers, k))
               throw Error(t("ID already exists", "ID уже занят"));
-            update(cloneEdit(data, ["providers", k], v));
+            update(
+              edit && edit !== k
+                ? changeProvider(data, edit, k, v)
+                : cloneEdit(data, ["providers", k], v),
+            );
             select(k);
           }}
         >
@@ -346,7 +348,9 @@ export function Providers({ data, update, notify }: PageProps) {
               </label>
               {["baseURL", "apiKey"].map((k) => (
                 <label key={k}>
-                  {k}
+                  {k === "apiKey"
+                    ? t("API key", "Ключ API")
+                    : t("Server URL", "Адрес сервера")}
                   <input
                     type={k === "apiKey" ? "password" : "text"}
                     value={v.settings?.[k] ?? ""}

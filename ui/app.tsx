@@ -38,7 +38,12 @@ function App() {
     document.documentElement.lang = lang;
   }, [lang]);
   const tabs = [
-    { key: "providers", name: t("Providers", "Провайдеры"), icon: Cable },
+    {
+      key: "providers",
+      name: t("Providers and models", "Провайдеры и модели"),
+      short: t("Providers", "Провайдеры"),
+      icon: Cable,
+    },
     {
       key: "workspaces",
       name: t("Workspaces", "Рабочие пространства"),
@@ -67,8 +72,9 @@ function App() {
     doc = draft?.base ?? latest,
     data = draft?.data ?? (latest ? decode(latest) : {});
   function update(next: Obj) {
-    if (doc)
-      setDrafts((all) => ({ ...all, [page]: { base: doc, data: next } }));
+    if (!doc) return;
+    if (equal(next, decode(doc))) forgetDraft();
+    else setDrafts((all) => ({ ...all, [page]: { base: doc, data: next } }));
   }
   function forgetDraft() {
     setDrafts((all) => {
@@ -79,6 +85,7 @@ function App() {
   }
   const dirty = !!doc && !equal(data, decode(doc));
   async function reload() {
+    setBusy(true);
     try {
       const next = await load();
       decode(next);
@@ -87,6 +94,8 @@ function App() {
       notify("");
     } catch (e) {
       notify(String(e));
+    } finally {
+      setBusy(false);
     }
   }
   useEffect(() => {
@@ -118,24 +127,35 @@ function App() {
       setBusy(false);
     }
   }
-  async function resetConfig() {
+  async function replaceConfig(name?: string) {
     if (
       !(await confirmAction(
-        t(
-          "Reset the entire OpenCode configuration and discard all drafts? A backup will be kept.",
-          "Сбросить конфигурацию OpenCode и все черновики? Текущий файл будет сохранён в резервной копии.",
-        ),
+        name
+          ? t(
+              "Restore this backup and discard all drafts? The current file will be backed up.",
+              "Восстановить копию и отменить все черновики? Текущий файл сохранится в резервной копии.",
+            ) +
+              "\n" +
+              name
+          : t(
+              "Reset the entire OpenCode configuration and discard all drafts? A backup will be kept.",
+              "Сбросить конфигурацию OpenCode и все черновики? Текущий файл будет сохранён в резервной копии.",
+            ),
       ))
     )
       return;
     setBusy(true);
     try {
-      const current = await load();
+      const current = latest ?? (await load());
+      const copy = name
+        ? await invoke<Document>("backup", { name })
+        : undefined;
+      if (copy) decode(copy);
       const result = await invoke<Document>("save_document", {
         kind: "config",
         expectedPath: current.path,
         original: current.text,
-        text: "{}\n",
+        text: copy?.text ?? "{}\n",
       });
       setDoc(result);
       setDrafts({});
@@ -161,10 +181,17 @@ function App() {
                 key={key}
                 title={name}
                 aria-current={page === key ? "page" : undefined}
+                disabled={busy}
                 onClick={() => setPage(key)}
               >
                 <Icon size={17} />
                 <span>{short ?? name}</span>
+                {drafts[key] && (
+                  <i
+                    className="draft-dot"
+                    title={t("Unsaved changes", "Есть изменения")}
+                  />
+                )}
               </button>
             ))}
           </nav>
@@ -202,57 +229,68 @@ function App() {
           <section>
             <header>
               <h1>{tabs.find((x) => x.key === page)?.name}</h1>
-              <div className="actions">
-                {page === "settings" && (
-                  <button disabled={busy} onClick={resetConfig}>
-                    {t("Reset configuration", "Сбросить конфигурацию")}
+              {page !== "workspaces" && (
+                <div className="actions">
+                  <button
+                    title={t("Reload configuration", "Перечитать конфигурацию")}
+                    disabled={busy}
+                    onClick={async () => {
+                      if (
+                        !dirty ||
+                        (await confirmAction(
+                          t(
+                            "Discard draft changes?",
+                            "Сбросить изменения черновика?",
+                          ),
+                        ))
+                      )
+                        void reload();
+                    }}
+                  >
+                    <RefreshCw size={15} />
                   </button>
-                )}
-                <button
-                  title={t("Reload configuration", "Перечитать конфигурацию")}
-                  disabled={busy}
-                  onClick={async () => {
-                    if (
-                      !dirty ||
-                      (await confirmAction(
-                        t(
-                          "Discard draft changes?",
-                          "Сбросить изменения черновика?",
-                        ),
-                      ))
-                    )
-                      void reload();
-                  }}
-                >
-                  <RefreshCw size={15} />
-                </button>
-                <button
-                  className="primary"
-                  disabled={!dirty || busy}
-                  onClick={persist}
-                >
-                  <Save size={14} />
-                  {t("Save", "Сохранить")}
-                </button>
-              </div>
+                  <button
+                    className="primary"
+                    disabled={!dirty || busy}
+                    onClick={persist}
+                  >
+                    <Save size={14} />
+                    {t("Save", "Сохранить")}
+                  </button>
+                </div>
+              )}
             </header>
             <ErrorBox error={error} />
-            <fieldset disabled={busy || !doc} className="body">
+            <fieldset
+              disabled={
+                busy || (!doc && page !== "settings" && page !== "workspaces")
+              }
+              className="body"
+            >
               {page === "providers" && <Providers {...props} />}
               {page === "agents" && <Agents {...props} />}
               {page === "mcp" && <Mcp {...props} />}
               {page === "workspaces" && <Workspaces notify={notify} />}
               {page === "settings" && (
-                <SettingsPanel data={data} update={update} />
+                <SettingsPanel
+                  data={data}
+                  update={update}
+                  replace={replaceConfig}
+                  unavailable={!doc}
+                />
               )}
             </fieldset>
           </section>
           <div className="status">
             <i className={dirty ? "changed" : ""} />
-            {dirty
-              ? t("Unsaved changes", "Есть изменения")
-              : t("Configuration", "Конфигурация")}
-            <code title={doc?.path}>{doc?.path}</code>
+            {page === "workspaces"
+              ? t("Changes apply immediately", "Изменения применяются сразу")
+              : dirty
+                ? t("Unsaved changes", "Есть изменения")
+                : t("Configuration", "Конфигурация")}
+            {page !== "workspaces" && (
+              <code title={doc?.path}>{doc?.path}</code>
+            )}
           </div>
         </main>
       </div>

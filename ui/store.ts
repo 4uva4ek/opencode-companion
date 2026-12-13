@@ -95,6 +95,64 @@ export async function save(kind: string, doc: Document, draft: Obj) {
   });
 }
 export const pretty = (v: any) => JSON.stringify(v, null, 2);
+
+// Only rewrite structured references. Prompts and arbitrary provider options are user text.
+export function changeProvider(
+  data: Obj,
+  old: string,
+  id?: string,
+  entry?: Obj,
+  removed?: string[],
+) {
+  const next = structuredClone(data);
+  if (id && id !== old && Object.hasOwn(next.providers, id))
+    throw Error("ID already exists");
+  if (id) {
+    next.providers = { ...next.providers, [id]: entry };
+  }
+  if (!removed && old !== id) delete next.providers[old];
+  const owners = [
+    next,
+    ...Object.values(next.agents ?? {}),
+    ...Object.values(next.commands ?? {}),
+  ] as Obj[];
+  for (const owner of owners) {
+    const value = owner.model;
+    const model =
+      typeof value === "string"
+        ? value.startsWith(old + "/")
+          ? value.slice(old.length + 1)
+          : null
+        : value?.providerID === old
+          ? value.model
+          : null;
+    if (
+      typeof model !== "string" ||
+      (removed && !removed.includes(model.split("#")[0]))
+    )
+      continue;
+    if (!id) delete owner.model;
+    else if (typeof value === "string") owner.model = id + "/" + model;
+    else value.providerID = id;
+  }
+  if (removed) for (const k of removed) delete next.providers[old].models[k];
+  return next;
+}
+
+export function teamMember(previous: Obj | undefined, generated: Obj): Obj {
+  if (!previous) return generated;
+  const result = { ...previous, ...generated };
+  // V2's last matching rule wins. Retain custom rules before the role restrictions.
+  const keep = (previous.permissions ?? []).filter((r: Obj) => {
+    if (generated.mode === "primary" && ["task", "subagent"].includes(r.action))
+      return false;
+    return !generated.permissions.some(
+      (g: Obj) => g.action === r.action && g.resource === r.resource,
+    );
+  });
+  result.permissions = [...keep, ...generated.permissions];
+  return result;
+}
 export function cloneEdit(data: Obj, path: string[], value: any): Obj {
   const copy = structuredClone(data);
   let node = copy;
