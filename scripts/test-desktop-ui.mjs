@@ -69,6 +69,7 @@ try {
               ],
             };
           case "workspaces":
+            if (window.offline) throw Error("OpenCode CLI unavailable");
             return [
               {
                 id: "old",
@@ -334,6 +335,19 @@ try {
   );
   await p.getByRole("button", { name: "В архив" }).waitFor();
   assert.ok(await p.getByRole("button", { name: "В архив" }).isDisabled());
+  await p.evaluate(() => {
+    window.offline = true;
+  });
+  await p.getByTitle("Обновить проекты").click();
+  await p
+    .getByRole("alert")
+    .filter({ hasText: "OpenCode CLI unavailable" })
+    .waitFor();
+  await p.evaluate(() => {
+    window.offline = false;
+  });
+  await p.getByTitle("Обновить проекты").click();
+  await p.getByRole("alert").waitFor({ state: "hidden" });
   await nav.getByText("Агенты").click();
   await p.getByRole("button", { name: "Собрать команду" }).click();
   await p.getByRole("button", { name: "Применить" }).click();
@@ -352,6 +366,30 @@ try {
   await p.getByRole("button", { name: "Применить" }).click();
   await p.getByRole("button", { name: "OK", exact: true }).click();
   await p.locator("dialog[open]").waitFor({ state: "hidden" });
+  await p
+    .locator(".row")
+    .filter({ hasText: "coder" })
+    .getByTitle("Изменить")
+    .click();
+  await p.getByLabel("ID", { exact: true }).fill("writer");
+  await p.getByText(/Права доступа \(/).click();
+  await p.getByRole("button", { name: "Добавить правило" }).click();
+  await p.getByLabel("Действие", { exact: true }).fill("shell");
+  await p.getByLabel("Ресурс", { exact: true }).fill("git status *");
+  await p.getByLabel("Решение", { exact: true }).selectOption("allow");
+  await p.getByRole("button", { name: "Применить" }).click();
+  await p.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await p.waitForFunction(() => window.saved.agents.writer);
+  assert.deepEqual(
+    await p.evaluate(() => window.saved.agents.writer.permissions),
+    [{ action: "shell", resource: "git status *", effect: "allow" }],
+  );
+  assert.equal(
+    await p.evaluate(
+      () => window.saved.agents.planner.permissions.at(-1).resource,
+    ),
+    "writer",
+  );
   await nav.getByText("Настройки").click();
   await p.getByText("Резервные копии и сброс").click();
   await p.getByRole("button", { name: "Восстановить", exact: true }).click();
@@ -366,7 +404,7 @@ try {
   assert.equal(await updatesButton.innerText(), "v" + version);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS RU layout 700/820/1080, compact rows, 11 context presets, server context, behavior presets, generation overrides, isolated MCP/settings drafts, old DB action, teams, updates",
+    "PASS RU layout 700/820/1080, model presets, isolated drafts, workspace retry, team permissions, rename, restore, updates",
   );
 } finally {
   await browser?.close();

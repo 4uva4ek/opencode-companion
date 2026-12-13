@@ -32,7 +32,7 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb xauth xdotool dbus-x11 imagemagick
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -40,6 +40,8 @@ jobs:
         run: node scripts/test-desktop-ui.mjs
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: npm run package -- --bundles ${{ matrix.bundles }}
+      - if: runner.os == 'Linux'
+        run: bash scripts/smoke-linux.sh src-tauri/target/release/bundle/appimage/*.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: companion-${{ matrix.os }}
