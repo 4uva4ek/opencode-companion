@@ -20,6 +20,26 @@ async fn latest() -> Result<Value> {
     )
     .await
 }
+fn compatible(name: &str, platform: &str, arch: &str) -> bool {
+    let ext = match platform {
+        "macos" => ".dmg",
+        "windows" => ".exe",
+        "linux" => ".AppImage",
+        _ => return false,
+    };
+    if name.contains(['/', '\\', ':']) || name.starts_with('.') {
+        return false;
+    }
+    let Some(stem) = name.strip_suffix(ext) else {
+        return false;
+    };
+    let stem = stem.to_ascii_lowercase().replace("x86_64", "x64");
+    stem.split(|c: char| !c.is_ascii_alphanumeric()).any(|token| match arch {
+        "aarch64" => matches!(token,"arm64"|"aarch64"),
+        "x86_64" => matches!(token,"x64"|"amd64"),
+        _ => token == arch,
+    } || (platform == "macos" && token == "universal"))
+}
 fn asset(release: &Value) -> Result<(Update, Option<&Value>)> {
     let tag = release["tag_name"]
         .as_str()
@@ -29,28 +49,14 @@ fn asset(release: &Value) -> Result<(Update, Option<&Value>)> {
         && version.pre.is_empty()
         && release["prerelease"] != true
         && release["draft"] != true;
-    let arch = match std::env::consts::ARCH {
-        "aarch64" => "aarch64",
-        "x86_64" => "x64",
-        x => x,
-    };
-    let ext = match std::env::consts::OS {
-        "macos" => ".dmg",
-        "windows" => ".exe",
-        "linux" => ".AppImage",
-        _ => "",
-    };
     let selected = release["assets"].as_array().and_then(|assets| {
         assets.iter().find(|a| {
             let name = a["name"].as_str().unwrap_or("");
-            let matching = name.contains(arch)
-                || (arch == "x64" && (name.contains("amd64") || name.contains("x86_64")));
-            !ext.is_empty()
-                && name.ends_with(ext)
-                && matching
+            compatible(name, std::env::consts::OS, std::env::consts::ARCH)
                 && a["digest"]
                     .as_str()
-                    .is_some_and(|s| s.starts_with("sha256:"))
+                    .and_then(|s| s.strip_prefix("sha256:"))
+                    .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
         })
     });
     Ok((
@@ -75,9 +81,6 @@ pub async fn install_update(tag: String) -> Result<()> {
     }
     let asset = asset.ok_or("Compatible installer unavailable")?;
     let name = info.installer.ok_or("Missing installer")?;
-    if name.contains(['/', '\\']) || name.starts_with('.') {
-        return Err("Invalid installer name".into());
-    }
     let url = asset["browser_download_url"]
         .as_str()
         .filter(|s| s.starts_with(REPOSITORY))
@@ -109,13 +112,14 @@ pub async fn install_update(tag: String) -> Result<()> {
         file.write_all(&chunk).map_err(msg)?;
         hash.update(&chunk)
     }
-    if format!(
+    if !format!(
         "sha256:{}",
         hash.finalize()
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect::<String>()
-    ) != asset["digest"].as_str().unwrap_or("")
+    )
+    .eq_ignore_ascii_case(asset["digest"].as_str().unwrap_or(""))
     {
         return Err("Installer checksum mismatch".into());
     }
@@ -159,6 +163,38 @@ fn launch(path: PathBuf) -> Result<()> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn package_selection_matches_platform_and_whole_architecture() {
+        assert!(compatible("Companion_1.0.1_arm64.dmg", "macos", "aarch64"));
+        assert!(compatible(
+            "Companion_1.0.1_universal.dmg",
+            "macos",
+            "x86_64"
+        ));
+        assert!(compatible(
+            "Companion_1.0.1_x64-setup.exe",
+            "windows",
+            "x86_64"
+        ));
+        assert!(compatible(
+            "Companion_1.0.1_x86_64.AppImage",
+            "linux",
+            "x86_64"
+        ));
+        assert!(compatible(
+            "Companion_1.0.1_amd64.AppImage",
+            "linux",
+            "x86_64"
+        ));
+        assert!(!compatible(
+            "Companion_1.0.1_x86_64.AppImage",
+            "linux",
+            "x86"
+        ));
+        assert!(!compatible("Companion_notx64.exe", "windows", "x86_64"));
+        assert!(!compatible("../Companion_x64.exe", "windows", "x86_64"));
+        assert!(!compatible("Companion_arm64.dmg", "windows", "aarch64"));
+    }
     #[test]
     fn only_a_new_stable_version_can_be_installed() {
         for (tag, available) in [

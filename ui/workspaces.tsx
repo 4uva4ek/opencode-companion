@@ -10,6 +10,7 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
     [doc, setDoc] = useState<Document>(),
     [hidden, showHidden] = useState(false),
     [archive, showArchive] = useState(false),
+    [failed, setFailed] = useState(false),
     [busy, setBusy] = useState(true);
   async function refresh() {
     setBusy(true);
@@ -29,7 +30,10 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
         );
       setRows(r);
       setDoc(d);
+      setFailed(false);
+      notify("");
     } catch (e) {
+      setFailed(true);
       notify(String(e));
     } finally {
       setBusy(false);
@@ -109,7 +113,11 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
           {t("Folders", "Папки")} · {rows.length}
         </span>
         <div className="actions">
-          <button disabled={busy} onClick={refresh}>
+          <button
+            title={t("Refresh workspaces", "Обновить проекты")}
+            disabled={busy}
+            onClick={refresh}
+          >
             <RefreshCw size={14} />
           </button>
           <Add
@@ -166,6 +174,14 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
           </button>
           <button
             disabled={r.can_remove === false}
+            title={
+              r.can_remove === false
+                ? t(
+                    "Archiving requires a compatible local OpenCode database",
+                    "Для архивации нужна совместимая локальная база OpenCode",
+                  )
+                : undefined
+            }
             onClick={() =>
               change(r.tree ? "remove" : r.archived ? "restore" : "archive", r)
             }
@@ -182,7 +198,9 @@ export function Workspaces({ notify }: { notify: (e: string) => void }) {
         <Empty icon={<FolderOpen size={30} />}>
           {busy
             ? t("Loading workspaces…", "Загрузка…")
-            : t("No workspaces to show", "Нет рабочих пространств")}
+            : failed
+              ? t("Could not load workspaces", "Не удалось загрузить проекты")
+              : t("No workspaces to show", "Нет рабочих пространств")}
         </Empty>
       )}
     </>
